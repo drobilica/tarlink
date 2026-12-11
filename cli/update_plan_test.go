@@ -30,6 +30,8 @@ func (f *updatePlanFakeService) ApplyUpdatePlan(context.Context, app.UpdatePlan,
 func TestUpdateDryRunJSONAndHumanPreview(t *testing.T) {
 	for _, jsonOutput := range []bool{false, true} {
 		service := &updatePlanFakeService{plan: app.UpdatePlan{Schema: 1, Platform: "linux/amd64", RegistryRevision: "registry-revision", Applications: []app.UpdatePlanEntry{{ID: "fixture", Name: "Fixture", Status: "update", Current: app.UpdatePackage{Version: "1.0", Channel: "stable", Fingerprint: "old"}, Target: app.UpdatePackage{Version: "1.0", Channel: "stable", Fingerprint: "new"}, Rollback: app.UpdatePackage{Version: "1.0", Channel: "stable", Fingerprint: "old"}, PackageChanged: true, RuntimeChanged: true}}}}
+		private := app.UpdatePlanEntry{ID: "recit", Status: "skipped", Reason: "private authority requires explicit tarlink private update recit"}
+		service.plan.Applications = append(service.plan.Applications, private)
 		var out bytes.Buffer
 		args := []string{"update", "--all", "--dry-run"}
 		if jsonOutput {
@@ -45,14 +47,14 @@ func TestUpdateDryRunJSONAndHumanPreview(t *testing.T) {
 			if err := decoder.Decode(&plan); err != nil {
 				t.Fatal(err)
 			}
-			if plan.Schema != 1 || len(plan.Applications) != 1 || !plan.Applications[0].PackageChanged {
+			if plan.Schema != 1 || len(plan.Applications) != 2 || !plan.Applications[0].PackageChanged || plan.Applications[1] != private {
 				t.Fatalf("JSON=%+v", plan)
 			}
 			if err := decoder.Decode(new(any)); err != io.EOF {
 				t.Fatalf("extra stdout: %v", err)
 			}
 		} else {
-			for _, want := range []string{"1.0 [stable] -> 1.0 [stable]", "old -> new", "Runtime:", "Rollback retained:"} {
+			for _, want := range []string{"1.0 [stable] -> 1.0 [stable]", "old -> new", "Runtime:", "Rollback retained:", "recit: skipped (" + private.Reason + ")"} {
 				if !strings.Contains(out.String(), want) {
 					t.Fatalf("missing %q: %s", want, out.String())
 				}
@@ -75,5 +77,19 @@ func TestUpdateDryRunFailureAndArgumentValidation(t *testing.T) {
 		if code := runner.Run(context.Background(), args); code != exitInvalidArguments {
 			t.Fatalf("args=%v code=%d", args, code)
 		}
+	}
+}
+
+func TestUpdateAllReportsPrivateSkip(t *testing.T) {
+	var out bytes.Buffer
+	result := app.UpdateAllResult{
+		Skipped:     []string{"recit"},
+		SkipReasons: map[string]string{"recit": "private authority requires explicit tarlink private update recit"},
+	}
+	if err := (Runner{Stdout: &out, Stderr: io.Discard}).printUpdateAll(result); err != nil {
+		t.Fatal(err)
+	}
+	if want := "Skipped recit (private authority requires explicit tarlink private update recit)\n"; out.String() != want {
+		t.Fatalf("output = %q, want %q", out.String(), want)
 	}
 }

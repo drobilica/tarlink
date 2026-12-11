@@ -128,9 +128,10 @@ snapshot. An empty selection means every installed application. Unqualified
 updates follow each installed channel; explicit channel/version selectors keep
 their existing pin override semantics. Each entry reports current and target
 package identities, runtime identities, the retained rollback package, and an
-`update`, `current`, `pinned`, or `error` status. Same-version fingerprint
-changes are updates. Planning may refresh the official catalog but does not
-acquire application, runtime, or icon artifacts.
+`update`, `current`, `pinned`, `skipped`, or `error` status. Bulk plans mark
+private installations as `skipped` and show the explicit private update command.
+Same-version fingerprint changes are updates. Planning may refresh the official
+catalog but does not acquire application, runtime, or icon artifacts.
 
 The CLI exposes human and JSON previews with `update --dry-run` and
 `update --dry-run --json`, including `--all`. JSON is an inspection format,
