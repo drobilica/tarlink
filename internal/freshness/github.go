@@ -204,12 +204,13 @@ func (c *Client) fetch(ctx context.Context, repository string) ([]githubRelease,
 		return nil, err
 	}
 	var releases []githubRelease
+	pageSize := ReleasePageSize(repository)
 	pages := 2
 	if c != nil && c.RecentOnly {
 		pages = 1
 	}
 	for page := 1; page <= pages; page++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s?per_page=50&page=%d", apiURL, page), nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s?per_page=%d&page=%d", apiURL, pageSize, page), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -250,11 +251,11 @@ func (c *Client) fetch(ctx context.Context, repository string) ([]githubRelease,
 		if err := json.Unmarshal(data, &batch); err != nil {
 			return nil, &Issue{Reason: "invalid_metadata", Detail: fmt.Sprintf("Cannot decode GitHub release metadata: %v", err)}
 		}
-		if len(batch) > 50 {
+		if len(batch) > pageSize {
 			return nil, errors.New("GitHub releases page exceeds release limit")
 		}
 		releases = append(releases, batch...)
-		if len(batch) < 50 {
+		if len(batch) < pageSize {
 			break
 		}
 	}

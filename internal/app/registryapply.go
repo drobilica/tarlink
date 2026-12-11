@@ -104,8 +104,8 @@ func (m *Maintainer) ApplyRegistryUpdates(ctx context.Context, options RegistryA
 		copy := *m.client.HTTP
 		httpClient = &copy
 	}
-	if httpClient.Timeout <= 0 || httpClient.Timeout > 30*time.Second {
-		httpClient.Timeout = 30 * time.Second
+	if httpClient.Timeout <= 0 || httpClient.Timeout > 6*time.Hour {
+		httpClient.Timeout = 6 * time.Hour
 	}
 	// This private artifact cache starts empty for every apply. Release metadata
 	// is freshly fetched and narrowed to the heads relevant to each application.

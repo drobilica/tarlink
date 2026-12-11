@@ -36,7 +36,7 @@ missing or ambiguous assets. Within each group they are sorted newest first by
 publication time, preserving discovery order for ties or absent timestamps. The
 limit applies after filtering approved releases and channels, equally to text
 and JSON. The default and `-n 1` inspect only the first
-page of up to 50 releases per repository. Larger counts permit a second page, up to 100 releases. The count
+page of up to 50 releases per repository (20 for SolidCraft, whose release metadata is unusually large). Larger counts permit a second page, up to 100 releases. The count
 does not change registry entries.
 
 Each app/platform result is `candidates`, `no-candidates`, `skipped`, or `error`.
@@ -64,7 +64,7 @@ not verify downloaded bytes, executable paths, or compatibility. Candidates stil
 require compatibility review. Default discovery examines up to 50 releases in
 one request per repository.
 Explicit larger counts and apply examine up to 100 releases using at most two
-pages of 50 releases, each bounded to 4 MiB.
+pages of up to 50 releases (20 for SolidCraft), each bounded to 4 MiB.
 Advisory requests reject redirects and have a 30-second timeout per request.
 API errors produce failed checks rather than a clean result. Reasons distinguish
 `repository_moved`, `repository_not_found`, `rate_limited`,
@@ -125,7 +125,7 @@ the acquired binary is independently inspected for the selected architecture.
 `missing_platform_asset` and `ambiguous_platform_asset` explain when selection
 needs manual review, listing matching and rejected filenames with reasons.
 Reviewed rules exclude DKR's SteamDeck build, Rage Racer's editor, and xemu's
-debug builds, and select Sonic3Recomp for Sonic 3. Assets must be canonical GitHub
+debug builds, SolidCraft’s separate CLI archives, and select Sonic3Recomp for Sonic 3. Assets must be canonical GitHub
 release URLs in the compiled approved repository. Downloads use bounded HTTPS
 acquisition and safe static inspection; published supported digests are verified,
 and missing upstream digests are handled by computing the registry

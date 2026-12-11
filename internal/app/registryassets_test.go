@@ -39,3 +39,23 @@ func TestRegistryAssetDiagnostics(t *testing.T) {
 		t.Fatalf("%+v", result)
 	}
 }
+
+func TestSolidCraftRegistryAssets(t *testing.T) {
+	names := []string{
+		"solidcraft-0.61.0-linux-x86_64.tar.gz",
+		"solidcraft-0.61.0-linux-aarch64.tar.gz",
+		"solidcraft-cli-0.61.0-linux-x86_64.tar.gz",
+		"solidcraft-cli-0.61.0-linux-aarch64.tar.gz",
+		"solidcraft-0.61.0-linux-x86_64.AppImage",
+		"solidcraft-0.61.0-freebsd-x86_64.tar.gz",
+	}
+	for _, tc := range []struct{ platform, want string }{
+		{"linux-amd64", names[0]},
+		{"linux-arm64", names[1]},
+	} {
+		result := assessRegistryAssets("solidcraft", tc.platform, "tar.gz", names)
+		if result.Status != "matched" || len(result.Matches) != 1 || result.Matches[0] != tc.want {
+			t.Fatalf("%s: %+v", tc.platform, result)
+		}
+	}
+}

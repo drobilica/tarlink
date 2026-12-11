@@ -1530,3 +1530,22 @@ func TestDiscoverBoundedReleasePages(t *testing.T) {
 		})
 	}
 }
+
+func TestSolidCraftResearchUsesBoundedMetadataRequest(t *testing.T) {
+	calls := 0
+	client := &Client{HTTP: &http.Client{Timeout: 6 * time.Hour, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.URL.Query().Get("per_page") != "20" || r.URL.Query().Get("page") != "1" {
+			t.Fatal(r.URL)
+		}
+		deadline, ok := r.Context().Deadline()
+		if !ok || time.Until(deadline) > 30*time.Second {
+			t.Fatal("metadata request lost its bounded timeout")
+		}
+		return response(http.StatusOK, "[]"), nil
+	})}}
+	got, err := client.Discover(t.Context(), "tangency-labs/solidcraft")
+	if err != nil || calls != 1 || len(got) != 0 || client.HTTP.Timeout != 6*time.Hour {
+		t.Fatalf("got=%+v calls=%d err=%v", got, calls, err)
+	}
+}

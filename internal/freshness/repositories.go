@@ -19,13 +19,14 @@ var (
 )
 
 type approvedUpstream struct {
-	App            string            `yaml:"app"`
-	Repository     string            `yaml:"repository"`
-	VersionPrefix  string            `yaml:"version-prefix"`
-	VersionSuffix  string            `yaml:"version-suffix"`
-	AssetPrefix    string            `yaml:"asset-prefix"`
-	AssetExclude   string            `yaml:"asset-exclude"`
-	AssetPlatforms map[string]string `yaml:"asset-platforms"`
+	App             string            `yaml:"app"`
+	Repository      string            `yaml:"repository"`
+	VersionPrefix   string            `yaml:"version-prefix"`
+	VersionSuffix   string            `yaml:"version-suffix"`
+	AssetPrefix     string            `yaml:"asset-prefix"`
+	AssetExclude    string            `yaml:"asset-exclude"`
+	AssetPlatforms  map[string]string `yaml:"asset-platforms"`
+	ReleasePageSize int               `yaml:"release-page-size"`
 }
 
 // LoadRules validates the compiled provider, version and asset rules.
@@ -62,6 +63,9 @@ func LoadRules(data []byte) (map[string]approvedUpstream, error) {
 				return nil, fmt.Errorf("invalid discovery rule for %q", entry.App)
 			}
 		}
+		if entry.ReleasePageSize < 0 || entry.ReleasePageSize > 50 {
+			return nil, fmt.Errorf("invalid release page size for %q", entry.App)
+		}
 		for platform, pattern := range entry.AssetPlatforms {
 			if platform != "linux-amd64" && platform != "linux-arm64" {
 				return nil, fmt.Errorf("invalid asset platform %q for %q", platform, entry.App)
@@ -74,8 +78,8 @@ func LoadRules(data []byte) (map[string]approvedUpstream, error) {
 			}
 		}
 		for _, other := range result {
-			if other.Repository == entry.Repository && (other.VersionPrefix != entry.VersionPrefix || other.VersionSuffix != entry.VersionSuffix) {
-				return nil, fmt.Errorf("conflicting version rules for %q", entry.Repository)
+			if other.Repository == entry.Repository && (other.VersionPrefix != entry.VersionPrefix || other.VersionSuffix != entry.VersionSuffix || other.ReleasePageSize != entry.ReleasePageSize) {
+				return nil, fmt.Errorf("conflicting release rules for %q", entry.Repository)
 			}
 		}
 		result[entry.App] = entry
@@ -102,4 +106,15 @@ func validateRepositoryApp(appID string) error {
 		}
 	}
 	return nil
+}
+
+// ReleasePageSize returns the reviewed page size for repositories with unusually
+// large release metadata, preserving the per-response byte and page limits.
+func ReleasePageSize(repository string) int {
+	for _, rule := range approvedRules {
+		if strings.EqualFold(rule.Repository, repository) && rule.ReleasePageSize != 0 {
+			return rule.ReleasePageSize
+		}
+	}
+	return 50
 }
