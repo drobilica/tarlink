@@ -154,3 +154,18 @@ func TestDiscoverBoundedPagination(t *testing.T) {
 		})
 	}
 }
+
+func TestSolidCraftDiscoveryUsesReviewedPageSize(t *testing.T) {
+	calls := 0
+	client := &Client{HTTP: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.URL.Query().Get("per_page") != "20" || r.URL.Query().Get("page") != "1" {
+			t.Fatal(r.URL)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`[{"tag_name":"v0.61.0","assets":[{"name":"solidcraft-0.61.0-linux-x86_64.tar.gz"}]}]`))}, nil
+	})}}
+	got, err := client.Discover(t.Context(), Target{App: "solidcraft", Repository: "tangency-labs/solidcraft", Channel: "stable", Current: "0.54.1"})
+	if err != nil || calls != 1 || len(got) != 1 || got[0].Version != "0.61.0" {
+		t.Fatalf("got=%+v calls=%d err=%v", got, calls, err)
+	}
+}

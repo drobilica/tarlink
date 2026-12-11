@@ -175,6 +175,11 @@
   repository: HarbourMasters/Shipwright
 - app: snowboard-kids-2-recompiled
   repository: cdlewis/snowboardkids2-recomp
+- app: solidcraft
+  repository: tangency-labs/solidcraft
+  release-page-size: 20
+  asset-prefix: solidcraft-
+  asset-exclude: -cli-
 - app: sonic-3-recompiled
   repository: mstan/Sonic3AndKnucklesRecomp
   asset-prefix: Sonic3Recomp-
