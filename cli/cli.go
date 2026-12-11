@@ -517,6 +517,12 @@ func (r Runner) printUpdateAll(result app.UpdateAllResult) error {
 		}
 	}
 	for _, id := range result.Skipped {
+		if reason := result.SkipReasons[id]; reason != "" {
+			if _, err := fmt.Fprintf(r.Stdout, "Skipped %s (%s)\n", id, reason); err != nil {
+				return err
+			}
+			continue
+		}
 		label := "No update for"
 		for _, pinned := range result.Pinned {
 			if pinned == id {

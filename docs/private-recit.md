@@ -26,6 +26,7 @@ The version above is command syntax, not a claim that a given release is retaine
 channel aliases are not part of this narrow interface. `private repair` always
 resolves the exact installed identity. Ordinary official-catalog update/repair
 cannot change a private installation's authority; use the explicit private route.
+`tarlink update --all` skips private installations, including in dry-run plans.
 Normal local verify, rollback, pin, unpin, run and uninstall work without private
 network access. Rollback retains the existing current-plus-one-previous contract.
 

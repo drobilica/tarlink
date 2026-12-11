@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"time"
 
@@ -45,7 +46,7 @@ type UpdatePackage struct {
 type UpdatePlanEntry struct {
 	ID             string        `json:"id"`
 	Name           string        `json:"name"`
-	Status         string        `json:"status"` // update, current, pinned, error
+	Status         string        `json:"status"` // update, current, pinned, skipped, error
 	Current        UpdatePackage `json:"current"`
 	Target         UpdatePackage `json:"target"`
 	Rollback       UpdatePackage `json:"rollback"`
@@ -73,8 +74,11 @@ type updatePlanSnapshot struct {
 	entries            []plannedUpdate
 }
 
+const privateUpdateRequired = "private authority requires explicit tarlink private update"
+
 // PlanUpdates resolves a stable ID-ordered selection through one validated
-// catalog snapshot. An empty selection means every installed application.
+// catalog snapshot. An empty selection reviews every installed application and
+// reports private installations as skipped.
 // Catalog refresh is permitted; application artifact acquisition is not.
 func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePlan, error) {
 	selectors := make([]Selector, 0, len(selection))
@@ -95,7 +99,7 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 		return UpdatePlan{}, err
 	}
 	var catalogErr error
-	if len(installed) > 0 && !refresh {
+	if !refresh && slices.ContainsFunc(installed, usesOfficialUpdateCatalog) {
 		_, catalogErr = core.catalog(ctx, nil)
 		if err := ctx.Err(); err != nil {
 			return UpdatePlan{}, err
@@ -109,7 +113,7 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 		}
 		var catalog *registry.Catalog
 		var registryWarning string
-		if len(states) > 0 {
+		if slices.ContainsFunc(states, usesOfficialUpdateCatalog) {
 			if refresh {
 				if err := core.syncRegistry(ctx, nil); err != nil {
 					catalogErr = classify("refresh update catalog", err)
@@ -155,31 +159,38 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 				expected = &value
 				entry.Current = updatePackage(value.Current, value.Channel, value.CurrentFingerprint, value.Runtime)
 				entry.Rollback = updatePackage(value.Previous, value.PreviousChannel, value.PreviousFingerprint, value.PreviousRuntime)
-				resolveErr := catalogErr
-				var item *manifest.Manifest
-				if catalog != nil {
-					item, resolveErr = core.resolvePlannedUpdate(catalog, selector, value)
-				}
-				if resolveErr != nil {
-					entry.Status, entry.Reason, entry.Code = "error", resolveErr.Error(), CodeOf(resolveErr)
-				} else {
-					fingerprint, err := item.ResolvedPackageFingerprint()
-					if err != nil {
-						return err
+				switch {
+				case !usesOfficialUpdateCatalog(value) && all:
+					entry.Status, entry.Reason = "skipped", privateUpdateRequired+" "+selector.App
+				case !usesOfficialUpdateCatalog(value):
+					entry.Status, entry.Reason, entry.Code = "error", privateUpdateRequired+" "+selector.App, CodeInvalidArguments
+				default:
+					resolveErr := catalogErr
+					var item *manifest.Manifest
+					if catalog != nil {
+						item, resolveErr = core.resolvePlannedUpdate(catalog, selector, value)
 					}
-					entry.Name = item.Name
-					entry.Target = updatePackage(item.Release.Version, item.Release.Channel, fingerprint, item.Runtime)
-					entry.PackageChanged = value.CurrentFingerprint != fingerprint
-					entry.RuntimeChanged = !reflect.DeepEqual(entry.Current.Runtime, entry.Target.Runtime)
-					entry.Status = "current"
-					if value.Current != item.Release.Version || entry.PackageChanged {
-						entry.Status = "update"
-						entry.Rollback = entry.Current
+					if resolveErr != nil {
+						entry.Status, entry.Reason, entry.Code = "error", resolveErr.Error(), CodeOf(resolveErr)
+					} else {
+						fingerprint, err := item.ResolvedPackageFingerprint()
+						if err != nil {
+							return err
+						}
+						entry.Name = item.Name
+						entry.Target = updatePackage(item.Release.Version, item.Release.Channel, fingerprint, item.Runtime)
+						entry.PackageChanged = value.CurrentFingerprint != fingerprint
+						entry.RuntimeChanged = !reflect.DeepEqual(entry.Current.Runtime, entry.Target.Runtime)
+						entry.Status = "current"
+						if value.Current != item.Release.Version || entry.PackageChanged {
+							entry.Status = "update"
+							entry.Rollback = entry.Current
+						}
 					}
-				}
-				if value.Pinned && selector.Target == "" {
-					entry.Status, entry.Reason, entry.Code = "pinned", "application is pinned", CodePinned
-					entry.Rollback = updatePackage(value.Previous, value.PreviousChannel, value.PreviousFingerprint, value.PreviousRuntime)
+					if value.Pinned && selector.Target == "" {
+						entry.Status, entry.Reason, entry.Code = "pinned", "application is pinned", CodePinned
+						entry.Rollback = updatePackage(value.Previous, value.PreviousChannel, value.PreviousFingerprint, value.PreviousRuntime)
+					}
 				}
 			}
 			snapshot.entries = append(snapshot.entries, plannedUpdate{selector: selector, installed: expected, entry: cloneUpdateEntry(entry)})
@@ -188,6 +199,10 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 		return nil
 	})
 	return plan, err
+}
+
+func usesOfficialUpdateCatalog(installed state.State) bool {
+	return installed.Authority == ""
 }
 
 func updatePackage(version, channel, fingerprint string, runtime *manifest.Runtime) UpdatePackage {
@@ -228,8 +243,8 @@ func cloneUpdateEntry(entry UpdatePlanEntry) UpdatePlanEntry {
 }
 
 func (core *Core) resolvePlannedUpdate(catalog *registry.Catalog, selector Selector, installed state.State) (*manifest.Manifest, error) {
-	if installed.Authority != "" {
-		return nil, &Error{Code: CodeInvalidArguments, Op: "plan update " + selector.App, Err: errors.New("private authority requires explicit tarlink private update")}
+	if !usesOfficialUpdateCatalog(installed) {
+		return nil, &Error{Code: CodeInvalidArguments, Op: "plan update " + selector.App, Err: errors.New(privateUpdateRequired + " " + selector.App)}
 	}
 
 	goos, goarch := core.platform()
@@ -255,7 +270,7 @@ func (core *Core) resolvePlannedUpdate(catalog *registry.Catalog, selector Selec
 // lock before any acquisition. Independent operational failures still continue
 // through the batch, retaining existing per-application atomicity.
 func (core *Core) ApplyUpdatePlan(ctx context.Context, plan UpdatePlan, sink ProgressSink) (UpdateAllResult, error) {
-	result := UpdateAllResult{Updated: []Result{}, Skipped: []string{}, Failed: map[string]string{}, FailureCodes: map[string]ErrorCode{}}
+	result := UpdateAllResult{Updated: []Result{}, Skipped: []string{}, SkipReasons: map[string]string{}, Failed: map[string]string{}, FailureCodes: map[string]ErrorCode{}}
 	snapshot := plan.snapshot
 	if snapshot == nil || snapshot.core != core || plan.Schema != 1 || plan.Platform != snapshot.platform || plan.RegistryRevision != snapshot.revision || len(plan.Applications) != len(snapshot.entries) {
 		return result, &Error{Code: CodeInvalidArguments, Op: "apply update plan", Err: errors.New("invalid update plan")}
@@ -310,7 +325,7 @@ func (core *Core) ApplyUpdatePlan(ctx context.Context, plan UpdatePlan, sink Pro
 			if !exists || !reflect.DeepEqual(value, *planned.installed) {
 				return stale(planned.selector.App)
 			}
-			if planned.entry.Status == "error" || planned.entry.Status == "pinned" {
+			if planned.entry.Status == "error" || planned.entry.Status == "pinned" || planned.entry.Status == "skipped" {
 				continue
 			}
 			item, err := core.resolvePlannedUpdate(catalog, planned.selector, value)
@@ -342,6 +357,10 @@ func (core *Core) ApplyUpdatePlan(ctx context.Context, plan UpdatePlan, sink Pro
 				continue
 			case "current":
 				result.Skipped = append(result.Skipped, id)
+				continue
+			case "skipped":
+				result.Skipped = append(result.Skipped, id)
+				result.SkipReasons[id] = planned.entry.Reason
 				continue
 			}
 			progress := func(value Progress) {
