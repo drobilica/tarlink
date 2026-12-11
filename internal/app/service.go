@@ -469,15 +469,25 @@ func (core *Core) Update(ctx context.Context, appID string, sink ProgressSink) (
 		return Result{}, err
 	}
 	if len(result.Updated) > 0 {
-		return result.Updated[0], nil
+		updated := result.Updated[0]
+		if plan.RegistryWarning != "" {
+			updated.Warnings = append(updated.Warnings, plan.RegistryWarning)
+		}
+		return updated, nil
+	}
+	withRegistryWarning := func(err error) error {
+		if plan.RegistryWarning != "" {
+			return fmt.Errorf("%w. %s", err, plan.RegistryWarning)
+		}
+		return err
 	}
 	if failure, ok := result.Failed[plan.Applications[0].ID]; ok {
-		return Result{}, &Error{Code: result.FailureCodes[plan.Applications[0].ID], Op: "update " + appID, Err: errors.New(failure)}
+		return Result{}, withRegistryWarning(&Error{Code: result.FailureCodes[plan.Applications[0].ID], Op: "update " + appID, Err: errors.New(failure)})
 	}
 	if len(result.Pinned) > 0 {
-		return Result{}, classify("update "+appID, install.ErrPinned)
+		return Result{}, withRegistryWarning(classify("update "+appID, install.ErrPinned))
 	}
-	return Result{}, classify("update "+appID, install.ErrNoUpdate)
+	return Result{}, withRegistryWarning(classify("update "+appID, install.ErrNoUpdate))
 }
 
 func (core *Core) Pin(ctx context.Context, appID string) error {

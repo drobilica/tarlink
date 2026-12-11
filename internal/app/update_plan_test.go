@@ -330,8 +330,8 @@ interface: valve-v2-entry-point-v1
 	if entry.Status != "update" || !entry.RuntimeChanged || !entry.PackageChanged || entry.Current.Runtime != nil || entry.Target.Runtime == nil || entry.Target.Runtime.ID != "steam-linux-runtime-4" || entry.Rollback.Runtime != nil {
 		t.Fatalf("runtime delta=%+v", entry)
 	}
-	if len(*requests) != 0 {
-		t.Fatalf("planning downloaded runtime: %v", *requests)
+	if len(*requests) != 1 || !strings.HasPrefix((*requests)[0], "https://codeload.github.com/") {
+		t.Fatalf("expected only a registry refresh, got %v", *requests)
 	}
 	// Public runtime objects must not alias the private review snapshot.
 	entry.Target.Runtime.Version = "tampered"
@@ -421,5 +421,32 @@ func TestUpdatePlanResolutionFollowsInstalledChannelAndExactPlatform(t *testing.
 	core.goarch = "arm64"
 	if _, err := core.resolvePlannedUpdate(catalog, Selector{App: "alpha"}, state.State{Channel: "stable"}); CodeOf(err) != CodeUnsupportedPlatform {
 		t.Fatalf("platform error=%v", err)
+	}
+}
+
+func TestExplicitUpdateRefreshesFreshCatalogAndReportsFallback(t *testing.T) {
+	core, artifacts, _ := updatePlanFixture(t)
+	artifacts["alpha"] = updatePlanArtifact(t, "alpha", "new alpha")
+	catalog := repositoryServiceArchive(t, artifacts)
+	calls := 0
+	fail := false
+	core.syncer.Client.HTTP.Transport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		calls++
+		if request.URL.Host != "codeload.github.com" {
+			t.Fatalf("preview requested an artifact: %s", request.URL)
+		}
+		if fail {
+			return nil, io.ErrUnexpectedEOF
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(catalog)), Header: make(http.Header), ContentLength: int64(len(catalog)), Request: request}, nil
+	})
+	plan, err := core.PlanUpdates(t.Context(), []string{"alpha"})
+	if err != nil || calls != 1 || len(plan.Applications) != 1 || plan.Applications[0].Status != "update" || plan.RegistryWarning != "" {
+		t.Fatalf("fresh plan=%+v calls=%d err=%v", plan, calls, err)
+	}
+	fail = true
+	fallback, err := core.PlanUpdates(t.Context(), []string{"alpha"})
+	if err != nil || calls != 2 || fallback.RegistryRevision != plan.RegistryRevision || !reflect.DeepEqual(fallback.Applications, plan.Applications) || !strings.Contains(fallback.RegistryWarning, "last verified catalog") {
+		t.Fatalf("fallback plan=%+v calls=%d err=%v", fallback, calls, err)
 	}
 }

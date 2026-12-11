@@ -13,6 +13,11 @@ func (r Runner) printUpdatePlan(plan app.UpdatePlan, jsonOutput bool) error {
 			return err
 		}
 	} else {
+		if plan.RegistryWarning != "" {
+			if _, err := fmt.Fprintln(r.Stderr, plan.RegistryWarning); err != nil {
+				return err
+			}
+		}
 		if _, err := fmt.Fprintf(r.Stdout, "Update plan (%s, registry %s)\n", plan.Platform, plan.RegistryRevision); err != nil {
 			return err
 		}

@@ -9,11 +9,12 @@ import (
 )
 
 func (r Runner) registryUpdateCommand() *cobra.Command {
-	usage := "usage: tarlink registry update [--app <id>] [-n <count>] [--json] | tarlink registry update --apply --registry <path> [--app <id>] [--dry-run] [--json]"
+	usage := "usage: tarlink registry update [--app <id>] [-n <count>] [--json] | tarlink registry update --apply --registry <path> [--app <id>] [--exclude-app <id>] [--dry-run] [--json]"
 	var jsonOutput bool
 	var limit int
 	var apply, dryRun bool
 	var root, appID string
+	var excludedApps []string
 	command := &cobra.Command{Use: "update", Short: "Check for newer upstream releases or apply local registry updates", Args: noArgs(usage), RunE: func(command *cobra.Command, _ []string) error {
 		if (command.Flags().Changed("number") && limit <= 0) || (command.Flags().Changed("app") && appID == "") {
 			return invalidCommand(usage)
@@ -25,7 +26,7 @@ func (r Runner) registryUpdateCommand() *cobra.Command {
 			if r.Registry.Apply == nil {
 				return errors.New("local registry update is unavailable")
 			}
-			report, applyErr := r.Registry.Apply.ApplyRegistryUpdates(command.Context(), app.RegistryApplyOptions{Root: root, DryRun: dryRun, App: appID})
+			report, applyErr := r.Registry.Apply.ApplyRegistryUpdates(command.Context(), app.RegistryApplyOptions{Root: root, DryRun: dryRun, App: appID, ExcludeApps: excludedApps})
 			var err error
 			if jsonOutput {
 				err = writeJSON(r.Stdout, report)
@@ -61,7 +62,7 @@ func (r Runner) registryUpdateCommand() *cobra.Command {
 			}
 			return applyErr
 		}
-		if dryRun || root != "" {
+		if dryRun || root != "" || len(excludedApps) > 0 {
 			return invalidCommand(usage)
 		}
 		service, err := r.requireService()
@@ -139,6 +140,7 @@ func (r Runner) registryUpdateCommand() *cobra.Command {
 		return scanErr
 	}}
 	command.Flags().StringVar(&appID, "app", "", "check or apply only this registry application")
+	command.Flags().StringArrayVar(&excludedApps, "exclude-app", nil, "skip this application when applying updates (repeatable)")
 	command.Flags().BoolVar(&apply, "apply", false, "add the newest missing releases to an explicit local checkout")
 	command.Flags().BoolVar(&dryRun, "dry-run", false, "verify and preview local updates without editing manifests")
 	command.Flags().StringVar(&root, "registry", "", "local registry checkout for --apply")
