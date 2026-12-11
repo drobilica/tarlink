@@ -68,7 +68,7 @@ const registryHelp = `Registry maintenance commands:
   tarlink registry validate <path>
   tarlink registry check <path> [--app <id> | --old-root <path> | --all-artifacts]
   tarlink registry freshness <app> [--json]
-  tarlink registry update [-n <count>] [--json] | tarlink registry update --apply --registry <path> [--dry-run] [--json]
+  tarlink registry update [-n <count>] [--json] | tarlink registry update --apply --registry <path> [--exclude-app <id>] [--dry-run] [--json]
   tarlink registry inspect <owner/repo | release-asset-url | https-artifact-url | manifest.yaml | directory> [--json] [--refresh]
   tarlink registry add <owner/repo | release-asset-url> [--non-interactive] [--json] [--dry-run] [--output <path> | --registry <path>] [--executable <path>] [--icon <path> | --no-icon]
   tarlink registry enable <app> --registry <path> [--dry-run] [--json]

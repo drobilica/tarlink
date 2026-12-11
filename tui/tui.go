@@ -820,6 +820,9 @@ func applicationMarker(selected, cursor, color bool) string {
 func (m model) reviewLines() []string {
 	if m.updatePlan != nil {
 		lines := []string{m.theme.panel.Render("Review update plan")}
+		if m.updatePlan.RegistryWarning != "" {
+			lines = append(lines, m.updatePlan.RegistryWarning, "")
+		}
 		for _, entry := range m.updatePlan.Applications {
 			lines = append(lines, entry.Name+": "+entry.Status)
 			if entry.Target.Version != "" {

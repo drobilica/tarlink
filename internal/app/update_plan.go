@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"time"
 
 	"github.com/drobilica/tarlink/internal/install"
 	"github.com/drobilica/tarlink/internal/manifest"
@@ -24,6 +25,7 @@ type UpdatePlan struct {
 	Platform         string            `json:"platform"`
 	RegistryRevision string            `json:"registry_revision"`
 	Applications     []UpdatePlanEntry `json:"applications"`
+	RegistryWarning  string            `json:"registry_warning,omitempty"`
 	snapshot         *updatePlanSnapshot
 }
 
@@ -87,12 +89,13 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 	}
 	sort.Slice(selectors, func(i, j int) bool { return selectors[i].App < selectors[j].App })
 	all := len(selection) == 0
+	refresh := !all && !core.offline()
 	installed, err := core.updatePlanStates(selectors, all)
 	if err != nil {
 		return UpdatePlan{}, err
 	}
 	var catalogErr error
-	if len(installed) > 0 {
+	if len(installed) > 0 && !refresh {
 		_, catalogErr = core.catalog(ctx, nil)
 		if err := ctx.Err(); err != nil {
 			return UpdatePlan{}, err
@@ -105,10 +108,22 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 			return err
 		}
 		var catalog *registry.Catalog
+		var registryWarning string
 		if len(states) > 0 {
+			if refresh {
+				if err := core.syncRegistry(ctx, nil); err != nil {
+					catalogErr = classify("refresh update catalog", err)
+				}
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+			}
 			catalog, err = registry.Open(filepath.Join(core.layout.Cache, "registry"))
 			if err != nil && catalogErr == nil {
 				catalogErr = classify("open update catalog", err)
+			}
+			if catalogErr != nil && catalog != nil && refresh {
+				registryWarning = fmt.Sprintf("Registry refresh failed. Using the last verified catalog (%s): %v", catalog.FetchedAt.Format(time.RFC3339), catalogErr)
 			}
 		}
 		goos, goarch := core.platform()
@@ -123,7 +138,7 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 				selectors = append(selectors, Selector{App: value.App})
 			}
 		}
-		plan = UpdatePlan{Schema: 1, Platform: snapshot.platform, RegistryRevision: snapshot.revision, Applications: []UpdatePlanEntry{}, snapshot: snapshot}
+		plan = UpdatePlan{Schema: 1, Platform: snapshot.platform, RegistryRevision: snapshot.revision, Applications: []UpdatePlanEntry{}, RegistryWarning: registryWarning, snapshot: snapshot}
 		for _, selector := range selectors {
 			if err := ctx.Err(); err != nil {
 				return err

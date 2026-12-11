@@ -94,6 +94,9 @@ tarlink registry update --apply --registry ../tarlink-registry
 tarlink registry update --apply --registry ../tarlink-registry --app xemu
 ```
 
+Use repeatable `--exclude-app <id>` to skip apps with pending changes. Apply
+retries a transient GitHub API network or server failure once for that app.
+
 This maintainer mode validates the selected local tree and compares it directly
 with freshly fetched approved upstream releases; it does not refresh the official
 catalog cache. It selects the newest published release per declared channel with

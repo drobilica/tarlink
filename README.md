@@ -56,7 +56,8 @@ tarlink repair <app>
 ```
 
 Registry-dependent commands refresh the official catalog when needed;
-`tarlink refresh` always checks it explicitly. `tarlink doctor` audits managed
+`tarlink refresh` and online `tarlink update <app>` always check it explicitly.
+A single-app update reports when it falls back to the last verified catalog. `tarlink doctor` audits managed
 state, payloads, executable links, and desktop integration without running apps.
 Use `tarlink repair <app>` to restore the exact installed package and missing
 integration entries without changing its pin or rollback history. Repair needs
