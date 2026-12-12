@@ -303,3 +303,20 @@ transactional lifecycle. It does not merge private manifests into official cache
 or discovery. Installed state, lock export and effective package fingerprints
 retain authority; changing authority during update/repair is rejected. Private
 lock replay is intentionally refused rather than silently enrolling a source.
+
+## Compatibility baseline for 1.0 review
+
+The following boundaries define the proposed compatibility commitment for
+1.0. Pre-1.0 releases still permit clean breaks.
+
+| Interface | Baseline | Review required for a breaking change |
+| --- | --- | --- |
+| Official application registry | [Manifest v5](manifest-v5.md), exact Linux architecture and package selection | Change the schema version and coordinate validator and registry publication. |
+| Automation | [CLI commands and flags](../cli/README.md), exit codes and documented JSON fields, including version 1 of `installed --json` | Version incompatible machine output and test downstream consumers. Human text and TUI layout may change. |
+| Installed applications | [Filesystem layout](filesystem-layout.md), schema 3 state, ownership, current and one previous package | Verify offline launch, recovery, rollback and safe removal with existing installations before changing storage. |
+
+The state files are private to TarLink. Consumers should use the CLI.
+Before declaring 1.0, exercise a clean install and upgrade on both supported
+architectures, check lock replay and the installed JSON consumer, and test
+failed writes, concurrent mutations and interrupted activation. Record any
+unresolved compatibility changes before committing to the baseline.

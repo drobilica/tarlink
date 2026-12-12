@@ -533,6 +533,10 @@ func (m model) workspaceLinesFor(budget int) ([]string, int) {
 	if m.isListScreen() && !m.dataLoaded && m.err != nil && !(m.screen == screenInstalled && m.installed != nil) {
 		return []string{m.theme.danger.Render("Application data unavailable.")}, 1
 	}
+	if m.screen == screenInstalled && m.dataLoaded && len(values) == 0 && m.err == nil {
+		lines := wrappedLines("No installed applications. Press B to browse the catalog.", max(1, viewWidth(m.width)-1))
+		return lines[:min(len(lines), budget)], 1
+	}
 	previewRows := 0
 	if m.isListScreen() {
 		tableWidth, tableHeight, tablePreviewRows := m.applicationTableSize(values, budget)

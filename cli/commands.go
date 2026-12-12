@@ -638,7 +638,7 @@ func (r Runner) listCommand() *cobra.Command {
 		}
 		empty := "No applications found."
 		if !availableOnly && !updatesOnly {
-			empty = "No installed applications."
+			empty = "No installed applications. Browse the catalog with `tarlink list --available`."
 		} else if updatesOnly {
 			empty = "No updates available."
 		}

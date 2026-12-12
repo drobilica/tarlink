@@ -331,3 +331,21 @@ func TestReviewScrollClampsAcrossTallShrinkGrow(t *testing.T) {
 		t.Fatalf("grow retained invisible offset: %d", got)
 	}
 }
+
+func TestEmptyInstalledHintSurvivesResize(t *testing.T) {
+	m := model{screen: screenInstalled, dataLoaded: true, theme: newTheme(false)}
+	m.initComponents()
+	for _, width := range []int{100, 30, 50, 100} {
+		next, _ := m.Update(tea.WindowSizeMsg{Width: width, Height: 18})
+		m = next.(model)
+		view := ansi.Strip(m.View().Content)
+		if !strings.Contains(strings.Join(strings.Fields(view), " "), "Press B to browse the catalog.") {
+			t.Fatalf("missing browse hint at %d: %q", width, view)
+		}
+		for _, line := range strings.Split(view, "\n") {
+			if ansi.StringWidth(line) > width {
+				t.Fatalf("row exceeds %d columns: %q", width, line)
+			}
+		}
+	}
+}

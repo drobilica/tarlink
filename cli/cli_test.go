@@ -1058,3 +1058,20 @@ func TestOldSelfUpdateCommandIsRemoved(t *testing.T) {
 		t.Fatalf("removed command exit=%d", code)
 	}
 }
+
+func TestEmptyListSuggestsCatalogOnlyInText(t *testing.T) {
+	var out bytes.Buffer
+	runner := Runner{Service: &fakeService{}, Stdout: &out}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"list"}, "No installed applications. Browse the catalog with `tarlink list --available`.\n"},
+		{[]string{"list", "--json"}, "[]\n"},
+	} {
+		out.Reset()
+		if code := runner.Run(t.Context(), tc.args); code != 0 || out.String() != tc.want {
+			t.Fatalf("%v returned %d, %q", tc.args, code, out.String())
+		}
+	}
+}
