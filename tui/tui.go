@@ -229,6 +229,12 @@ func (m model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		// Keep previously loaded counts during a refresh failure; only the
 		// initial unavailable state suppresses aggregate counts.
 		m.dataLoaded = m.dataLoaded || message.err == nil
+		if message.err != nil && message.installed != nil {
+			m.installed = message.installed
+			if !m.dataLoaded && len(m.installed) > 0 {
+				m.screen = screenInstalled
+			}
+		}
 		if message.err == nil {
 			m.available = message.available
 			m.installed = message.installed
@@ -524,7 +530,7 @@ func (m model) workspaceLinesFor(budget int) ([]string, int) {
 	if m.isListScreen() && m.loading && !m.dataLoaded {
 		return []string{m.theme.accent.Render("Loading applications…")}, 1
 	}
-	if m.isListScreen() && !m.dataLoaded && m.err != nil {
+	if m.isListScreen() && !m.dataLoaded && m.err != nil && !(m.screen == screenInstalled && m.installed != nil) {
 		return []string{m.theme.danger.Render("Application data unavailable.")}, 1
 	}
 	previewRows := 0
@@ -820,6 +826,9 @@ func applicationMarker(selected, cursor, color bool) string {
 func (m model) reviewLines() []string {
 	if m.updatePlan != nil {
 		lines := []string{m.theme.panel.Render("Review update plan")}
+		if m.updatePlan.RegistryWarning != "" {
+			lines = append(lines, m.updatePlan.RegistryWarning, "")
+		}
 		for _, entry := range m.updatePlan.Applications {
 			lines = append(lines, entry.Name+": "+entry.Status)
 			if entry.Target.Version != "" {
@@ -1012,8 +1021,10 @@ func (m model) tabsLine() string {
 		return fit("Search  "+m.searchInput.View(), m.width)
 	}
 	installedCount, updatesCount := "", ""
-	if m.dataLoaded {
+	if m.dataLoaded || m.installed != nil {
 		installedCount = fmt.Sprintf(" %d", len(m.installed))
+	}
+	if m.dataLoaded {
 		updatesCount = fmt.Sprintf(" %d", len(updates(m.installed)))
 	}
 	labels := []struct {
@@ -1706,6 +1717,12 @@ func (m model) pathCheckCmd(id string) (tea.Cmd, context.CancelFunc) {
 func (m model) loadCmd() tea.Cmd {
 	generation := m.requestGeneration
 	return func() tea.Msg {
+		if source, ok := m.service.(interface {
+			Workspace(context.Context, string) ([]app.Application, []app.Application, error)
+		}); ok {
+			available, installed, err := source.Workspace(m.ctx, m.query)
+			return loadedMsg{available: available, installed: installed, err: err, generation: generation}
+		}
 		available, err := m.service.Search(m.ctx, m.query)
 		if err != nil {
 			return loadedMsg{err: err, generation: generation}
@@ -2247,6 +2264,9 @@ func installedLabel(value app.Application) string {
 func applicationStatus(value app.Application) string {
 	if value.InstalledVersion == "" {
 		return "Not installed"
+	}
+	if value.Authority != "" {
+		return "Private"
 	}
 	if value.Pinned {
 		return "Pinned"

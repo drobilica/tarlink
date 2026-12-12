@@ -33,6 +33,7 @@ func TestRepositoryPreservesReviewedMappings(t *testing.T) {
 		{app: "2ship2harkinian", repository: "2ship2harkinian/2ship2harkinian"},
 		{app: "pcsx2", repository: "PCSX2/pcsx2"},
 		{app: "dusklight", repository: "TwilitRealm/dusklight"},
+		{app: "solidcraft", repository: "tangency-labs/solidcraft"},
 	} {
 		repository, ok, err := Repository(test.app)
 		if err != nil || !ok || repository != test.repository {
@@ -48,6 +49,17 @@ func TestLoadRulesRejectsInvalidAssetPlatforms(t *testing.T) {
 	for _, rule := range []string{"linux-386: '^app$'", "linux-amd64: 'app'", "linux-amd64: '^[$'", "linux-amd64: '^path/app$'"} {
 		if _, err := LoadRules([]byte("- app: demo\n  repository: owner/project\n  asset-platforms:\n    " + rule + "\n")); err == nil {
 			t.Fatalf("accepted %s", rule)
+		}
+	}
+}
+
+func TestReviewedReleasePageSize(t *testing.T) {
+	if ReleasePageSize("Tangency-Labs/SolidCraft") != 20 || ReleasePageSize("example/project") != 50 {
+		t.Fatal("unexpected reviewed release page sizes")
+	}
+	for _, size := range []string{"-1", "51"} {
+		if _, err := LoadRules([]byte("- app: demo\n  repository: owner/project\n  release-page-size: " + size + "\n")); err == nil {
+			t.Fatalf("accepted invalid page size %s", size)
 		}
 	}
 }

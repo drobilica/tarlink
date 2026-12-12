@@ -27,9 +27,10 @@ type RegistryApplyService interface {
 	ApplyRegistryUpdates(context.Context, RegistryApplyOptions) (RegistryApplyReport, error)
 }
 type RegistryApplyOptions struct {
-	App    string
-	Root   string
-	DryRun bool
+	App         string
+	ExcludeApps []string
+	Root        string
+	DryRun      bool
 }
 type RegistryApplyReport struct {
 	SchemaVersion int                   `json:"schema_version"`
@@ -94,6 +95,13 @@ func (m *Maintainer) ApplyRegistryUpdates(ctx context.Context, options RegistryA
 			return report, fmt.Errorf("unknown registry application %q", options.App)
 		}
 	}
+	excluded := make(map[string]bool, len(options.ExcludeApps))
+	for _, id := range options.ExcludeApps {
+		if err := filesystem.ValidateID(id); err != nil {
+			return report, err
+		}
+		excluded[id] = true
+	}
 	cache, err := os.MkdirTemp("", "tarlink-registry-update-*")
 	if err != nil {
 		return report, err
@@ -104,8 +112,8 @@ func (m *Maintainer) ApplyRegistryUpdates(ctx context.Context, options RegistryA
 		copy := *m.client.HTTP
 		httpClient = &copy
 	}
-	if httpClient.Timeout <= 0 || httpClient.Timeout > 30*time.Second {
-		httpClient.Timeout = 30 * time.Second
+	if httpClient.Timeout <= 0 || httpClient.Timeout > 6*time.Hour {
+		httpClient.Timeout = 6 * time.Hour
 	}
 	// This private artifact cache starts empty for every apply. Release metadata
 	// is freshly fetched and narrowed to the heads relevant to each application.
@@ -124,6 +132,11 @@ func (m *Maintainer) ApplyRegistryUpdates(ctx context.Context, options RegistryA
 			return report, errors.Join(append(failures, err)...)
 		}
 		result := RegistryApplyResult{App: id, Status: "no-change"}
+		if excluded[id] {
+			result.Status, result.Reason = "skipped", "excluded"
+			report.Results = append(report.Results, result)
+			continue
+		}
 		var urls []string
 		enabled := false
 		for _, item := range catalog.Variants[id] {
@@ -155,6 +168,14 @@ func (m *Maintainer) ApplyRegistryUpdates(ctx context.Context, options RegistryA
 				result.Status, result.Reason = "skipped", "disabled"
 			} else if err == nil {
 				updated, result.Versions, err = prepareRegistryUpdate(ctx, client, repository, previous, document)
+				if reason := registryUpdateAPIReason(err); reason == "network_failure" || reason == "upstream_unavailable" {
+					select {
+					case <-ctx.Done():
+						return report, errors.Join(append(failures, ctx.Err())...)
+					case <-time.After(time.Second):
+						updated, result.Versions, err = prepareRegistryUpdate(ctx, client, repository, previous, document)
+					}
+				}
 			}
 		}
 		if err == nil && len(updated) > 0 {
@@ -172,12 +193,30 @@ func (m *Maintainer) ApplyRegistryUpdates(ctx context.Context, options RegistryA
 			var issue *freshness.Issue
 			if errors.As(err, &issue) {
 				result.Reason, result.Detail = issue.Reason, issue.Detail
+			} else if reason := registryUpdateAPIReason(err); reason != "" {
+				result.Reason = reason
+			} else if errors.Is(err, download.ErrNetwork) {
+				result.Reason = "artifact_download_failed"
 			}
 			failures = append(failures, fmt.Errorf("%s: %w", id, err))
 		}
 		report.Results = append(report.Results, result)
 	}
 	return report, errors.Join(failures...)
+}
+
+func registryUpdateAPIReason(err error) string {
+	var apiErr *research.APIError
+	if !errors.As(err, &apiErr) {
+		return ""
+	}
+	if apiErr.Status >= 500 && apiErr.Status < 600 {
+		return "upstream_unavailable"
+	}
+	if apiErr.Kind == research.APIErrorServer {
+		return "upstream_http_error"
+	}
+	return apiErr.Kind
 }
 
 func prepareRegistryUpdate(ctx context.Context, client *research.Client, repository string, previous []byte, document *manifest.Document) ([]byte, []string, error) {

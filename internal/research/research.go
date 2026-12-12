@@ -28,6 +28,7 @@ import (
 	"github.com/drobilica/tarlink/internal/checksum"
 	"github.com/drobilica/tarlink/internal/download"
 	"github.com/drobilica/tarlink/internal/filesystem"
+	"github.com/drobilica/tarlink/internal/freshness"
 )
 
 const DiscoveryTTL = 24 * time.Hour
@@ -255,6 +256,9 @@ func (c *Client) apiGet(ctx context.Context, endpoint string) (*http.Response, e
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	client := *c.httpClient()
+	if client.Timeout <= 0 || client.Timeout > 30*time.Second {
+		client.Timeout = 30 * time.Second
+	}
 	origin, _ := url.Parse(endpoint)
 	client.CheckRedirect = func(r *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
@@ -354,8 +358,9 @@ func (c *Client) discover(ctx context.Context, raw string, keepCurrent func(stri
 	}
 refresh:
 	var rawReleases []apiRelease
+	pageSize := freshness.ReleasePageSize(string(repo))
 	for page := 1; page <= 2; page++ {
-		resp, err := c.apiGet(ctx, fmt.Sprintf("%s?per_page=50&page=%d", c.apiURL(repo), page))
+		resp, err := c.apiGet(ctx, fmt.Sprintf("%s?per_page=%d&page=%d", c.apiURL(repo), pageSize, page))
 		if err != nil {
 			var apiErr *APIError
 			if errors.As(err, &apiErr) {
@@ -384,11 +389,11 @@ refresh:
 		if err := dec.Decode(&extra); err != io.EOF {
 			return nil, &APIError{Kind: APIErrorMalformed, Message: "trailing GitHub releases response data"}
 		}
-		if len(batch) > 50 {
+		if len(batch) > pageSize {
 			return nil, &APIError{Kind: APIErrorMalformed, Message: "GitHub releases page exceeds release limit"}
 		}
 		rawReleases = append(rawReleases, batch...)
-		if len(batch) < 50 {
+		if len(batch) < pageSize {
 			break
 		}
 	}

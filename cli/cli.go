@@ -138,6 +138,15 @@ func (r Runner) printApplications(values []app.Application, jsonOutput bool, emp
 		status := "available"
 		if value.InstalledVersion != "" {
 			status = "installed " + value.InstalledVersion
+			if value.Authority != "" {
+				status += ", private"
+			}
+			if value.Pinned {
+				status += ", pinned"
+			}
+			if value.PreviousVersion != "" {
+				status += ", rollback " + value.PreviousVersion
+			}
 			if value.UpdateAvailable {
 				status += ", update available"
 			}
@@ -506,6 +515,11 @@ func (r Runner) printResearch(value app.ResearchResult, jsonOutput bool) error {
 }
 
 func (r Runner) printUpdateAll(result app.UpdateAllResult) error {
+	if result.RegistryWarning != "" {
+		if _, err := fmt.Fprintln(r.Stderr, result.RegistryWarning); err != nil {
+			return err
+		}
+	}
 	for _, value := range result.Updated {
 		if _, err := fmt.Fprintf(r.Stdout, "Updated %s to %s\n", value.AppID, value.Version); err != nil {
 			return err
@@ -517,6 +531,12 @@ func (r Runner) printUpdateAll(result app.UpdateAllResult) error {
 		}
 	}
 	for _, id := range result.Skipped {
+		if reason := result.SkipReasons[id]; reason != "" {
+			if _, err := fmt.Fprintf(r.Stdout, "Skipped %s (%s)\n", id, reason); err != nil {
+				return err
+			}
+			continue
+		}
 		label := "No update for"
 		for _, pinned := range result.Pinned {
 			if pinned == id {

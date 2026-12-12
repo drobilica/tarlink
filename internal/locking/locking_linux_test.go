@@ -125,3 +125,20 @@ func TestDirectoryLockSharesIdentityAcrossAcquisitions(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSnapshotReadersExcludeLifecycleWriter(t *testing.T) {
+	root := t.TempDir()
+	for range 2 {
+		lock, err := ReadDirectoryWithTimeout(t.Context(), root, time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer lock.Release()
+	}
+	if lock, err := AcquireDirectoryWithTimeout(t.Context(), root, 20*time.Millisecond); !errors.Is(err, ErrConflict) {
+		if lock != nil {
+			lock.Release()
+		}
+		t.Fatalf("writer: %v", err)
+	}
+}

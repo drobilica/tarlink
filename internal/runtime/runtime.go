@@ -15,9 +15,11 @@ import (
 
 	"github.com/drobilica/tarlink/internal/download"
 	"github.com/drobilica/tarlink/internal/filesystem"
+	"github.com/drobilica/tarlink/internal/integrity"
 	"github.com/drobilica/tarlink/internal/manifest"
 	"github.com/drobilica/tarlink/internal/state"
 	"github.com/ulikunitz/xz"
+	"golang.org/x/sys/unix"
 )
 
 // MaxArtifactBytes bounds both the compressed runtime and its extracted bytes.
@@ -46,6 +48,17 @@ type Progress func(stage string, current, total int64)
 // visible. Callers hold TarLink's lifecycle lock; that lock also makes shared
 // runtime acquisition converge across applications.
 func Ensure(ctx context.Context, layout filesystem.Layout, client *download.Client, value *manifest.Runtime, progress Progress) (string, string, error) {
+	return deploy(ctx, layout, client, value, progress, false)
+}
+
+// Repair replaces a damaged deployment only after reacquiring approved bytes.
+// Callers hold the lifecycle lock and revalidate the referencing installation.
+func Repair(ctx context.Context, layout filesystem.Layout, client *download.Client, value *manifest.Runtime, progress Progress) error {
+	_, _, err := deploy(ctx, layout, client, value, progress, true)
+	return err
+}
+
+func deploy(ctx context.Context, layout filesystem.Layout, client *download.Client, value *manifest.Runtime, progress Progress, replace bool) (string, string, error) {
 	if value == nil {
 		return "", "", errors.New("runtime is nil")
 	}
@@ -66,14 +79,21 @@ func Ensure(ctx context.Context, layout filesystem.Layout, client *download.Clie
 	if err := filesystem.CheckOwnedDirectoryWithin(layout.Home, filepath.Dir(destination)); err != nil && !os.IsNotExist(err) {
 		return "", "", err
 	}
+	existed := false
 	if info, err := os.Lstat(destination); err == nil {
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			return "", "", errors.New("runtime destination is not an owned directory")
 		}
-		if err := validateDeployment(destination); err != nil {
+		if err := filesystem.CheckOwnedDirectoryWithin(layout.Home, destination); err != nil {
 			return "", "", err
 		}
-		return destination, fingerprint, nil
+		existed = true
+		if !replace {
+			if err := validateDeployment(destination); err != nil {
+				return "", "", err
+			}
+			return destination, fingerprint, nil
+		}
 	} else if !os.IsNotExist(err) {
 		return "", "", err
 	}
@@ -117,12 +137,17 @@ func Ensure(ctx context.Context, layout filesystem.Layout, client *download.Clie
 	if err := validateDeployment(root); err != nil {
 		return "", "", err
 	}
-	if err := os.Rename(root, destination); err != nil {
-		if os.IsExist(err) {
-			if err := validateDeployment(destination); err == nil {
-				return destination, fingerprint, nil
-			}
-		}
+	if err := integrity.Record(ctx, root, integrity.Identity{App: value.ID, Version: value.Version, Fingerprint: fingerprint}); err != nil {
+		return "", "", err
+	}
+	if err := ctx.Err(); err != nil {
+		return "", "", err
+	}
+	flags := uint(unix.RENAME_NOREPLACE)
+	if existed {
+		flags = unix.RENAME_EXCHANGE
+	}
+	if err := unix.Renameat2(unix.AT_FDCWD, root, unix.AT_FDCWD, destination, flags); err != nil {
 		return "", "", err
 	}
 	if err := syncDirectory(filepath.Dir(destination)); err != nil {

@@ -458,7 +458,7 @@ func TestListDoesNotClaimRegistryDataWithoutRuntimeVariant(t *testing.T) {
 	}
 }
 
-func TestListPrefersExactRuntimeVariant(t *testing.T) {
+func TestListAvailablePrefersExactRuntimeVariant(t *testing.T) {
 	core, _ := registryRuntimeCore(t, registryResponse(registryRuntimeArchivePlatformVersions(t, "1.0", "2.0", true)))
 	if _, err := core.SyncRegistry(context.Background(), nil); err != nil {
 		t.Fatal(err)
@@ -472,13 +472,13 @@ func TestListPrefersExactRuntimeVariant(t *testing.T) {
 		t.Fatal(err)
 	}
 	core.goarch = "arm64"
-	applications, err := core.List(context.Background())
+	applications, err := core.ListAvailable(context.Background())
 	if err != nil || len(applications) != 1 || applications[0].RegistryVersion != "1.0" || !applications[0].UpdateAvailable {
 		t.Fatalf("arm64 List() applications=%#v error=%v", applications, err)
 	}
 }
 
-func TestListUsesSharedRegistryFreshnessPolicy(t *testing.T) {
+func TestListIgnoresStaleRegistry(t *testing.T) {
 	version := "1.0"
 	core, requests := registryRuntimeCore(t, func(request *http.Request) (*http.Response, error) {
 		return registryResponse(registryRuntimeArchive(t, version))(request)
@@ -498,11 +498,11 @@ func TestListUsesSharedRegistryFreshnessPolicy(t *testing.T) {
 	}
 	version = "2.0"
 	applications, err := core.List(context.Background())
-	if err != nil || len(applications) != 1 || applications[0].RegistryVersion != "2.0" {
+	if err != nil || len(applications) != 1 || applications[0].RegistryVersion != "" || applications[0].InstalledVersion != "0.9" {
 		t.Fatalf("List() applications=%#v error=%v", applications, err)
 	}
-	if *requests != 2 {
-		t.Fatalf("registry requests=%d, want 2", *requests)
+	if *requests != 1 {
+		t.Fatalf("registry requests=%d, want 1", *requests)
 	}
 }
 

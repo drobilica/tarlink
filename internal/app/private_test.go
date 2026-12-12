@@ -75,12 +75,15 @@ func TestPrivateLifecycleAndAuthorityIsolation(t *testing.T) {
 	revoked := false
 	corruptArtifact := false
 	requests := 0
-	public := registryRuntimeArchive(t, "1.0")
+	publicArtifacts := map[string][]byte{"alpha": updatePlanArtifact(t, "alpha", "old alpha")}
+	public := repositoryServiceArchive(t, publicArtifacts)
 	transport := roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		requests++
 		var content []byte
 		if req.URL.String() == registry.OfficialArchiveURL {
 			content = public
+		} else if req.URL.String() == "https://example.com/alpha.tar.gz" {
+			content = publicArtifacts["alpha"]
 		} else {
 			if revoked || req.Header.Get("Authorization") != "Bearer private-token" {
 				return &http.Response{StatusCode: 401, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(""))}, nil
@@ -145,6 +148,31 @@ func TestPrivateLifecycleAndAuthorityIsolation(t *testing.T) {
 	if _, err = core.resolveExactLock(ctx, lock.Applications[0]); err == nil {
 		t.Fatal("lock replay enrolled private authority")
 	}
+	if err = os.RemoveAll(filepath.Join(core.layout.Cache, "registry")); err != nil {
+		t.Fatal(err)
+	}
+	before := requests
+	plan, err = core.PlanUpdates(ctx, nil)
+	if err != nil || plan.RegistryRevision != "" || len(plan.Applications) != 1 || plan.Applications[0].Status != "skipped" || !strings.Contains(plan.Applications[0].Reason, "tarlink private update") {
+		t.Fatal("private-only bulk plan", plan, err)
+	}
+	batch, err := core.ApplyUpdatePlan(ctx, plan, nil)
+	if err != nil || len(batch.Failed) != 0 || len(batch.Skipped) != 1 || batch.Skipped[0] != "recit" || batch.SkipReasons["recit"] != plan.Applications[0].Reason || requests != before {
+		t.Fatal("private-only bulk apply", batch, err, "requests", requests-before)
+	}
+	if _, err = core.Install(ctx, "alpha", nil); err != nil {
+		t.Fatal(err)
+	}
+	publicArtifacts["alpha"] = updatePlanArtifact(t, "alpha", "new alpha")
+	public = repositoryServiceArchive(t, publicArtifacts)
+	if err = core.syncRegistry(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	before = requests
+	batch, err = core.UpdateAll(ctx, nil)
+	if err != nil || len(batch.Failed) != 0 || len(batch.Updated) != 1 || batch.Updated[0].AppID != "alpha" || len(batch.Skipped) != 1 || batch.Skipped[0] != "recit" || requests != before+2 {
+		t.Fatal("mixed bulk update", batch, err, "requests", requests-before)
+	}
 	path := filepath.Join(core.layout.Apps, "recit", "current", "recit")
 	current = "v0.1.1"
 	corruptArtifact = true
@@ -178,7 +206,7 @@ func TestPrivateLifecycleAndAuthorityIsolation(t *testing.T) {
 		t.Fatal("official repair didn't require private route", err)
 	}
 	// Ordinary local verification still works with revoked network credentials.
-	before := requests
+	before = requests
 	if _, err = core.Verify(ctx, "recit"); err != nil {
 		t.Fatal(err)
 	}

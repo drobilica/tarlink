@@ -537,3 +537,34 @@ func TestRegistryApplyReviewedPlatformStillVerifiesELF(t *testing.T) {
 		})
 	}
 }
+
+func TestRegistryApplySkipsExcludedApps(t *testing.T) {
+	root, m, _, _ := registryApplyFixture(t)
+	m.client.HTTP.Transport = maintainerRoundTrip(func(r *http.Request) (*http.Response, error) {
+		t.Fatalf("excluded app requested %s", r.URL)
+		return nil, nil
+	})
+	report, err := m.ApplyRegistryUpdates(t.Context(), RegistryApplyOptions{Root: root, App: "godot", ExcludeApps: []string{"godot"}})
+	if err != nil || report.Summary.Skipped != 1 || report.Results[0].Reason != "excluded" {
+		t.Fatalf("report=%+v err=%v", report, err)
+	}
+}
+
+func TestRegistryApplyRetriesTransientAPIFailure(t *testing.T) {
+	root, m, _, downloads := registryApplyFixture(t)
+	original := m.client.HTTP.Transport
+	requests := 0
+	m.client.HTTP.Transport = maintainerRoundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host == "api.github.com" {
+			requests++
+			if requests == 1 {
+				return maintainerResponse(http.StatusBadGateway, "temporary failure"), nil
+			}
+		}
+		return original.RoundTrip(r)
+	})
+	report, err := m.ApplyRegistryUpdates(t.Context(), RegistryApplyOptions{Root: root, DryRun: true})
+	if err != nil || requests != 2 || *downloads != 1 || report.Summary.WouldUpdate != 1 {
+		t.Fatalf("report=%+v requests=%d downloads=%d err=%v", report, requests, *downloads, err)
+	}
+}

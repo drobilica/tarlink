@@ -143,7 +143,12 @@ integrations, symlink components, unexpected active pointers, corrupt state,
 and changed package identities are refused. Failure rolls back publication;
 if restoration fails, the original staged payload is retained and reported.
 Repair leaves state and the previous payload unchanged and does not replace
-damaged existing shared runtimes. See the
+damaged existing shared runtimes. A separate `runtime repair <app>` operation
+requires an exact catalog-approved package and matching shared runtime identity.
+The activation journal supports explicit offline recovery after interrupted
+publication. The same-user local integrity inventory detects drift and cannot
+authenticate a publisher. Portable AppImage data blocks destructive maintenance
+when detected. See the
 [repair flow](architecture.md#repair-flow).
 
 State is accepted for removal only when its application ID, versions, executable, executable integration, optional desktop integration, icon destination/source metadata, and ownership digests match the canonical current-user layout. Existing integrations are validated before deletion. Missing integrations make interrupted cleanup retryable; replacements or modifications are conflicts. Application roots and TarLink product roots are removed through containment and symlink checks that never select their broader parent directories. Full purge includes the config product root containing `repositories.json` and its lock. Icon sources are regular files below the verified application root; icon destinations are fixed hicolor `scalable/apps` (bundled or verified remote SVG), `48x48/apps` (archive rasters), or the inferred `WxW/apps` (verified remote PNGs) paths.

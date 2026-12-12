@@ -164,11 +164,13 @@ type Result struct {
 }
 
 type UpdateAllResult struct {
-	Updated      []Result             `json:"updated"`
-	Skipped      []string             `json:"skipped"`
-	Pinned       []string             `json:"pinned,omitempty"`
-	Failed       map[string]string    `json:"failed"`
-	FailureCodes map[string]ErrorCode `json:"failure_codes,omitempty"`
+	RegistryWarning string               `json:"registry_warning,omitempty"`
+	Updated         []Result             `json:"updated"`
+	Skipped         []string             `json:"skipped"`
+	SkipReasons     map[string]string    `json:"skip_reasons,omitempty"`
+	Pinned          []string             `json:"pinned,omitempty"`
+	Failed          map[string]string    `json:"failed"`
+	FailureCodes    map[string]ErrorCode `json:"failure_codes,omitempty"`
 }
 
 type UninstallAllResult struct {
