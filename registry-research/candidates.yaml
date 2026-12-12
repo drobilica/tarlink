@@ -190,8 +190,8 @@ candidates:
       icon audit and changed-artifact lifecycle materialization against registry
       base 1239e7c5aa84bb45859da7360ae18b3b25275c64. It uses a desktop entry with
       the system-default icon: upstream's only PNG is 1024x1024, which exceeds
-      TarLink's supported raster sizes. Admission still requires the registry PR
-      checks and merge. No application binary was executed; no gameplay tested.
+      TarLink's supported raster sizes. Registry PR #56 admitted this package after
+      lifecycle checks. Gameplay was not tested.
   - id: uncharted-linux
     upstream: spacepepperoni/uncharted_Linux
     last_checked: {release_tag: v0.3.11-linux.157, release_id: 430700521}
@@ -222,7 +222,7 @@ candidates:
       3274c11c13bf094a8e964ca3fd2d15f79ff78f9cd137612de67b8e27bcc770c6,
       but is not the selected package. Original decrypted collection data remains
       user-provided. AppImages were never executed, mounted or extracted; no
-      gameplay tested. Admission still requires registry PR checks and merge.
+      gameplay tested. Registry PR #56 admitted this package after lifecycle checks.
   - id: scda-xbe-recomp
     upstream: TGP482/SCDA-XBERecomp
     last_checked: {release_tag: V3, release_id: 427982090}

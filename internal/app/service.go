@@ -368,5 +368,8 @@ func classify(operation string, err error) error {
 	default:
 		code = ""
 	}
+	if integration.CauseIs(err, syscall.ENOSPC) {
+		err = fmt.Errorf("free disk space before retrying (see `tarlink storage`): %w", err)
+	}
 	return &Error{Code: code, Op: operation, Err: err}
 }

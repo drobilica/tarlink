@@ -70,3 +70,27 @@ protection after changing settings.
 Release tag restrictions, identity custody, and independent signing remain
 separate proposals. This merge policy does not change the registry or release
 trust authorities.
+
+## Proposed independent signing rollout
+
+Keep the release assets unchanged. A proposed offline Ed25519 root would
+delegate to a release key held outside the GitHub publisher account. Publish
+the root fingerprint through two separately administered channels. A user
+must authenticate it before the first install. A signing key fetched solely
+by the installer from the release account would leave bootstrap vulnerable.
+
+The independent signer would verify the reviewed commit and both binaries,
+then sign a versioned statement binding the repository, stable tag, peeled
+commit, exact checksum file digest, and each asset name, size and SHA-256.
+Publish that statement separately. Verify it before installation, self-update
+or registry CI use. Reject missing, expired, revoked, mismatched or replayed
+metadata. Explicit installation of an older release needs a separately
+reviewed downgrade policy.
+
+For routine rotation, have the offline root authorize both release keys for
+one release, verify both signatures on both architectures, then revoke the
+old key. For compromise, halt publication and issue a higher sequence
+revocation before resuming with a new key. Root compromise requires fresh
+out-of-band enrollment. Test these cases and bootstrap failure before
+enabling enforcement. No signing key or external authority is configured by
+this proposal.

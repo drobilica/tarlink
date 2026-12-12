@@ -223,7 +223,7 @@ func TestEmptyStateRemainsSpecificToEachTopLevelTab(t *testing.T) {
 		want   string
 	}{
 		{screenAvailable, `No matches for "needle".`},
-		{screenInstalled, "No installed applications."},
+		{screenInstalled, "No installed applications. Press B to browse the catalog."},
 		{screenNotInstalled, `No matches for "needle".`},
 		{screenUpdates, "No updates available."},
 	} {

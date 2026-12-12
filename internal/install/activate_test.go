@@ -10,11 +10,14 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/drobilica/tarlink/internal/download"
 	"github.com/drobilica/tarlink/internal/filesystem"
 	"github.com/drobilica/tarlink/internal/integration"
+	"github.com/drobilica/tarlink/internal/locking"
 	"github.com/drobilica/tarlink/internal/manifest"
 	"github.com/drobilica/tarlink/internal/state"
 )
@@ -531,4 +534,32 @@ func TestUpdateRefusesSymlinkedVersionDirectory(t *testing.T) {
 	if err != nil || installed.Current != "v1" {
 		t.Fatalf("state after refused update = %+v, %v", installed, err)
 	}
+}
+
+func TestDiskFullDuringInstallBlocksCompetingWriterThenAllowsRetry(t *testing.T) {
+	layout := testLayout(t)
+	server := newArtifactServer(t, fixtureArchive(t, "one"))
+	first, second := managerFor(t, layout, server), managerFor(t, layout, server)
+	second.LockTimeout = 10 * time.Millisecond
+	before := snapshotInstallation(t, layout)
+	item := server.manifest("v1")
+	options := Options{Channel: "stable"}
+	first.writeState = func(filesystem.Layout, state.State) (bool, error) {
+		_, err := second.InstallWithOptions(t.Context(), item, options, nil)
+		if !errors.Is(err, locking.ErrConflict) {
+			t.Errorf("competing install returned %v", err)
+		}
+		return false, &os.PathError{Op: "write", Path: "state", Err: syscall.ENOSPC}
+	}
+	_, err := first.InstallWithOptions(t.Context(), item, options, nil)
+	if !errors.Is(err, syscall.ENOSPC) || errors.Is(err, integration.ErrRollbackIncomplete) {
+		t.Fatalf("first install returned %v", err)
+	}
+	if second.Pending() != nil || !reflect.DeepEqual(snapshotInstallation(t, layout), before) {
+		t.Fatal("failed state write left a journal or changed the installation")
+	}
+	if _, err := second.InstallWithOptions(t.Context(), item, options, nil); err != nil {
+		t.Fatal(err)
+	}
+	assertCurrent(t, layout, "fixture", "v1")
 }

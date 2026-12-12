@@ -514,3 +514,13 @@ func TestClassifyUsesTheFailureThatStartedAnIncompleteRollback(t *testing.T) {
 		})
 	}
 }
+
+func TestDiskSpaceAdvicePreservesCause(t *testing.T) {
+	err := classify("install", &os.PathError{Op: "write", Path: "state", Err: syscall.ENOSPC})
+	if !errors.Is(err, syscall.ENOSPC) || !strings.Contains(err.Error(), "tarlink storage") || !strings.Contains(err.Error(), "write state") {
+		t.Fatal(err)
+	}
+	if err := classify("install", syscall.EACCES); CodeOf(err) != CodePermission || strings.Contains(err.Error(), "tarlink storage") {
+		t.Fatal(err)
+	}
+}
