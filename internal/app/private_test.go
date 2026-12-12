@@ -170,7 +170,7 @@ func TestPrivateLifecycleAndAuthorityIsolation(t *testing.T) {
 	}
 	before = requests
 	batch, err = core.UpdateAll(ctx, nil)
-	if err != nil || len(batch.Failed) != 0 || len(batch.Updated) != 1 || batch.Updated[0].AppID != "alpha" || len(batch.Skipped) != 1 || batch.Skipped[0] != "recit" || requests != before+1 {
+	if err != nil || len(batch.Failed) != 0 || len(batch.Updated) != 1 || batch.Updated[0].AppID != "alpha" || len(batch.Skipped) != 1 || batch.Skipped[0] != "recit" || requests != before+2 {
 		t.Fatal("mixed bulk update", batch, err, "requests", requests-before)
 	}
 	path := filepath.Join(core.layout.Apps, "recit", "current", "recit")

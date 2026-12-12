@@ -575,7 +575,7 @@ func TestHelpDoesNotAdvertiseTUICommand(t *testing.T) {
 func TestJSONOutputContainsJSONOnly(t *testing.T) {
 	var out, errOut bytes.Buffer
 	service := &fakeService{applications: []app.Application{{ID: "blender", Name: "Blender", RegistryVersion: "5.2.0"}}}
-	code := (Runner{Service: service, Stdout: &out, Stderr: &errOut}).Run(context.Background(), []string{"list", "--json"})
+	code := (Runner{Service: service, Stdout: &out, Stderr: &errOut}).Run(context.Background(), []string{"list", "--available", "--json"})
 	if code != 0 || out.String() != "[{\"id\":\"blender\",\"name\":\"Blender\",\"summary\":\"\",\"homepage\":\"\",\"categories\":null,\"registry_version\":\"5.2.0\",\"registry_fingerprint\":\"\",\"pinned\":false,\"update_available\":false}]\n" {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
@@ -612,7 +612,7 @@ func TestGameDataRequirementIsPresented(t *testing.T) {
 	var out bytes.Buffer
 	service := &fakeService{applications: []app.Application{{ID: "banjo-recompiled", Name: "Banjo", Requirements: []string{"original-game-data"}}}}
 	runner := Runner{Service: service, Stdout: &out, Stderr: io.Discard}
-	if code := runner.Run(context.Background(), []string{"list"}); code != 0 || !bytes.Contains(out.Bytes(), []byte("[GAME DATA]")) {
+	if code := runner.Run(context.Background(), []string{"list", "--available"}); code != 0 || !bytes.Contains(out.Bytes(), []byte("[GAME DATA]")) {
 		t.Fatalf("list output = %q", out.String())
 	}
 	out.Reset()
@@ -640,7 +640,7 @@ func TestVersionNoticeIsNotEmittedDuringCommands(t *testing.T) {
 func TestUpdateCommandDelegatesAndReportsCurrent(t *testing.T) {
 	var out bytes.Buffer
 	service := &fakeService{upgradeValue: app.TarLinkVersion{Current: "0.5.0", Latest: "0.5.0"}}
-	if code := (Runner{Service: service, Stdout: &out, Stderr: &bytes.Buffer{}}).Run(context.Background(), []string{"update"}); code != 0 || out.String() != "TarLink 0.5.0 is already up to date.\n" {
+	if code := (Runner{Service: service, Stdout: &out, Stderr: &bytes.Buffer{}}).Run(context.Background(), []string{"self", "update"}); code != 0 || out.String() != "TarLink 0.5.0 is already up to date.\n" {
 		t.Fatalf("update output: code=%d output=%q", code, out.String())
 	}
 }
@@ -659,7 +659,7 @@ func TestInvalidArgumentsHaveStableExit(t *testing.T) {
 }
 
 func TestMalformedDispatchDoesNotPanic(t *testing.T) {
-	for _, arguments := range [][]string{{"registry"}, {"registry", "freshness"}, {"install"}, {"list", "--installed", "--updates"}} {
+	for _, arguments := range [][]string{{"registry"}, {"registry", "freshness"}, {"install"}, {"list", "--available", "--updates"}} {
 		code := (Runner{Service: &fakeService{}, Stdout: io.Discard, Stderr: io.Discard}).Run(context.Background(), arguments)
 		if code != exitInvalidArguments && arguments[0] != "registry" {
 			t.Fatalf("args=%v code=%d", arguments, code)
@@ -679,10 +679,10 @@ func TestListFiltersAreExclusiveAndDeterministic(t *testing.T) {
 		t.Fatalf("updates code=%d output=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runner.Run(context.Background(), []string{"list", "--installed"}); code != 0 || !bytes.HasPrefix(out.Bytes(), []byte("beta")) {
+	if code := runner.Run(context.Background(), []string{"list"}); code != 0 || !bytes.HasPrefix(out.Bytes(), []byte("beta")) {
 		t.Fatalf("installed code=%d output=%q", code, out.String())
 	}
-	if code := runner.Run(context.Background(), []string{"list", "--installed", "--updates"}); code != exitInvalidArguments {
+	if code := runner.Run(context.Background(), []string{"list", "--available", "--updates"}); code != exitInvalidArguments {
 		t.Fatalf("exclusive filters code=%d", code)
 	}
 }

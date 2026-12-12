@@ -24,6 +24,7 @@ import (
 type UpdatePlan struct {
 	Schema           int               `json:"schema"`
 	Platform         string            `json:"platform"`
+	CheckedAt        string            `json:"checked_at,omitempty"`
 	RegistryRevision string            `json:"registry_revision"`
 	Applications     []UpdatePlanEntry `json:"applications"`
 	RegistryWarning  string            `json:"registry_warning,omitempty"`
@@ -68,10 +69,10 @@ type plannedUpdate struct {
 }
 
 type updatePlanSnapshot struct {
-	core               *Core
-	platform, revision string
-	all                bool
-	entries            []plannedUpdate
+	core                                   *Core
+	platform, revision, checkedAt, warning string
+	all                                    bool
+	entries                                []plannedUpdate
 }
 
 const privateUpdateRequired = "private authority requires explicit tarlink private update"
@@ -93,20 +94,10 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 	}
 	sort.Slice(selectors, func(i, j int) bool { return selectors[i].App < selectors[j].App })
 	all := len(selection) == 0
-	refresh := !all && !core.offline()
-	installed, err := core.updatePlanStates(selectors, all)
-	if err != nil {
-		return UpdatePlan{}, err
-	}
+	refresh := !core.offline()
 	var catalogErr error
-	if !refresh && slices.ContainsFunc(installed, usesOfficialUpdateCatalog) {
-		_, catalogErr = core.catalog(ctx, nil)
-		if err := ctx.Err(); err != nil {
-			return UpdatePlan{}, err
-		}
-	}
 	var plan UpdatePlan
-	err = core.installer.WithLifecycle(ctx, func() error {
+	err := core.installer.WithLifecycle(ctx, func() error {
 		states, err := core.updatePlanStates(selectors, all)
 		if err != nil {
 			return err
@@ -143,6 +134,10 @@ func (core *Core) PlanUpdates(ctx context.Context, selection []string) (UpdatePl
 			}
 		}
 		plan = UpdatePlan{Schema: 1, Platform: snapshot.platform, RegistryRevision: snapshot.revision, Applications: []UpdatePlanEntry{}, RegistryWarning: registryWarning, snapshot: snapshot}
+		if catalog != nil {
+			plan.CheckedAt = catalog.FetchedAt.UTC().Format(time.RFC3339)
+		}
+		snapshot.checkedAt, snapshot.warning = plan.CheckedAt, plan.RegistryWarning
 		for _, selector := range selectors {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -270,9 +265,9 @@ func (core *Core) resolvePlannedUpdate(catalog *registry.Catalog, selector Selec
 // lock before any acquisition. Independent operational failures still continue
 // through the batch, retaining existing per-application atomicity.
 func (core *Core) ApplyUpdatePlan(ctx context.Context, plan UpdatePlan, sink ProgressSink) (UpdateAllResult, error) {
-	result := UpdateAllResult{Updated: []Result{}, Skipped: []string{}, SkipReasons: map[string]string{}, Failed: map[string]string{}, FailureCodes: map[string]ErrorCode{}}
+	result := UpdateAllResult{RegistryWarning: plan.RegistryWarning, Updated: []Result{}, Skipped: []string{}, SkipReasons: map[string]string{}, Failed: map[string]string{}, FailureCodes: map[string]ErrorCode{}}
 	snapshot := plan.snapshot
-	if snapshot == nil || snapshot.core != core || plan.Schema != 1 || plan.Platform != snapshot.platform || plan.RegistryRevision != snapshot.revision || len(plan.Applications) != len(snapshot.entries) {
+	if snapshot == nil || snapshot.core != core || plan.Schema != 1 || plan.Platform != snapshot.platform || plan.RegistryRevision != snapshot.revision || plan.CheckedAt != snapshot.checkedAt || plan.RegistryWarning != snapshot.warning || len(plan.Applications) != len(snapshot.entries) {
 		return result, &Error{Code: CodeInvalidArguments, Op: "apply update plan", Err: errors.New("invalid update plan")}
 	}
 	for i, entry := range snapshot.entries {

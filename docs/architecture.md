@@ -72,7 +72,7 @@ versions have no inferred ordering or release-count bound. See
 [Filesystem layout](filesystem-layout.md#static-artifact-repositories) for the
 repository format, commands, output, and hosting contract.
 
-Normal registry-dependent commands bootstrap a missing official-registry cache automatically. Valid official-registry caches remain local-only for 24 hours according to their explicit checked-at metadata. A stale cache triggers a refresh attempt; a failed attempt may fall back only to the already validated cache without advancing checked-at. `refresh` always fetches and validates the current official registry, activates it before returning, and prints the successful UTC checked-at value. Local operations such as rollback and uninstall do not require networking. The CLI `list` command enumerates the available platform catalog and annotates installed state; the TUI's installed list remains a separate view.
+Normal registry-dependent commands bootstrap a missing official-registry cache automatically. Valid official-registry caches remain local-only for 24 hours according to their explicit checked-at metadata. A stale cache triggers a refresh attempt; a failed attempt may fall back only to the already validated cache without advancing checked-at. `refresh` always fetches and validates the current official registry, activates it before returning, and prints the successful UTC checked-at value. Local operations such as rollback and uninstall do not require networking. The CLI `list` and `installed --json` commands use local state. The CLI `list --available` and TUI reuse one validated catalog snapshot to enrich installed records. A catalog failure leaves the local TUI inventory accessible. Only application details expand release histories.
 
 TarLink release discovery is separate from the application registry. A 24-hour
 XDG cache makes version checks advisory and non-blocking for normal operations.
@@ -130,8 +130,10 @@ their existing pin override semantics. Each entry reports current and target
 package identities, runtime identities, the retained rollback package, and an
 `update`, `current`, `pinned`, `skipped`, or `error` status. Bulk plans mark
 private installations as `skipped` and show the explicit private update command.
-Same-version fingerprint changes are updates. Planning may refresh the official
-catalog but does not acquire application, runtime, or icon artifacts.
+Same-version fingerprint changes are updates. Online planning refreshes the official catalog whenever the selection
+contains official installations. Plans include the checked-at time and report
+fallback to previously validated metadata. Planning acquires no application,
+runtime or icon artifacts.
 
 The CLI exposes human and JSON previews with `update --dry-run` and
 `update --dry-run --json`, including `--all`. JSON is an inspection format,
@@ -199,11 +201,41 @@ and unexpected-file differences report changed. AppImage `appimage.home` and
 `appimage.config` trees are excluded as portable user data. Other added payload
 files remain unexpected. Self-updated application bytes are drift from the
 recorded installation, not proof of malicious modification. Verification does
-not gate launch. Runtime deployments, integration files, and external user data
-are outside this audit. It is a read-only observation rather than a locked
-snapshot: concurrent application writes or lifecycle operations can require a
-rerun. Explicit repair replaces the full current payload, including any portable
-data inside it, with a freshly verified tree and baseline.
+not gate launch. Shared runtimes use the same baseline format and are checked
+once per fingerprint. The runtime report lists current and rollback references.
+Integration files and external user data are outside the payload audit.
+Concurrent writes may require another verification. Runtime repair re-resolves
+the exact package from the validated local catalog and checks the runtime
+fingerprint under the lifecycle lock. Existing runtime directories are replaced
+by atomic exchange after verified staging. Earlier deployments without
+baselines report unavailable until replaced.
+
+Before replacing or removing packages, TarLink checks canonical package
+directories for adjacent AppImage portable data, including during degraded
+removal and purge. Move these directories outside managed storage before
+retrying. These checks cannot prevent concurrent writes by running applications.
+
+## Interrupted activation
+
+Under the lifecycle lock, installation, update and rollback publish strict old
+and intended state records in the lock directory before changing activation.
+A first installation has only the intended record. The journal is atomically
+retired after normal completion or in-process rollback. A remaining journal
+blocks lifecycle operations. `doctor` reports it. Explicit `recover` locks the
+lifecycle and application, checks layout-bound identities, the active target,
+payload inventory and integration ownership, and reconciles the transition.
+It may complete publication when integrations match, discard an unpublished
+candidate or finish retention cleanup. Conflicting evidence stops recovery.
+Journal entries supply no acquisition URLs or new registry approvals.
+Recovery covers activation boundaries. It cannot guarantee recovery of arbitrary
+filesystem damage, partial integration edits or simultaneous application writes.
+Repair and removal use their separate failure handling described above.
+
+Lock export uses a shared lifecycle lock for the installed snapshot. Concurrent
+readers can proceed while publication and purge remain excluded. Offline lock
+readiness takes the same shared lock during artifact checks. Catalog snapshots
+are reused within batch resolution. Update application still revalidates under
+the exclusive lifecycle lock.
 
 ## Offline acquisition
 

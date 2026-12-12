@@ -29,6 +29,10 @@ import (
 
 func fixtureArchive(t *testing.T, version string) []byte {
 	t.Helper()
+	return fixtureWithIcon(t, version, 16)
+}
+func fixtureWithIcon(t *testing.T, version string, size byte) []byte {
+	t.Helper()
 	var output bytes.Buffer
 	gzipWriter := gzip.NewWriter(&output)
 	tarWriter := tar.NewWriter(gzipWriter)
@@ -47,7 +51,7 @@ func fixtureArchive(t *testing.T, version string) []byte {
 				t.Fatal(err)
 			}
 		} else if strings.HasSuffix(header.Name, "icon.png") {
-			data := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R', 0, 0, 0, 16, 0, 0, 0, 16}
+			data := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R', 0, 0, 0, size, 0, 0, 0, size}
 			if _, err := tarWriter.Write(data); err != nil {
 				t.Fatal(err)
 			}

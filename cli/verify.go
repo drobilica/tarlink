@@ -12,7 +12,7 @@ func (r Runner) verifyCommand() *cobra.Command {
 	const usage = "usage: tarlink verify <app> | tarlink verify --all"
 	var all bool
 	command := &cobra.Command{Use: "verify [app]", Short: "Compare installed payloads with local integrity baselines", Args: func(_ *cobra.Command, args []string) error {
-		if all && len(args) == 0 || !all && len(args) == 1 {
+		if all && len(args) == 0 || !all && len(args) <= 1 {
 			return nil
 		}
 		return invalidCommand(usage)

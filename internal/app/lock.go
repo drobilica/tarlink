@@ -16,8 +16,11 @@ import (
 
 	"github.com/drobilica/tarlink/internal/filesystem"
 	"github.com/drobilica/tarlink/internal/install"
+	"github.com/drobilica/tarlink/internal/locking"
 	"github.com/drobilica/tarlink/internal/manifest"
+	"github.com/drobilica/tarlink/internal/registry"
 	"github.com/drobilica/tarlink/internal/state"
+
 	"go.yaml.in/yaml/v3"
 )
 
@@ -201,8 +204,12 @@ func (core *Core) WriteLock(ctx context.Context, output string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	states, err := core.installedStates()
+	guard, err := locking.ReadDirectoryWithTimeout(ctx, core.layout.Home, core.installer.LockTimeout)
 	if err != nil {
+		return err
+	}
+	states, err := core.installedStates()
+	if err = errors.Join(err, core.installer.Pending(), guard.Release()); err != nil {
 		return err
 	}
 	goos, goarch := core.platform()
@@ -260,36 +267,106 @@ func atomicWriteLock(output string, data []byte) error {
 	return d.Sync()
 }
 
-// InstallLock applies exact entries from a lock through the official catalog.
-// Existing state is updated with Explicit=true, which lets the installer
-// converge pinned applications while retaining their pinned bit.
-func (core *Core) InstallLock(ctx context.Context, input string, forcePath bool, sink ProgressSink) (BatchResult, error) {
+func (core *Core) readLock(input string) (Lockfile, error) {
 	file, err := os.Open(input)
 	if err != nil {
-		return BatchResult{}, err
+		return Lockfile{}, err
 	}
 	data, readErr := io.ReadAll(io.LimitReader(file, MaxLockBytes+1))
 	closeErr := file.Close()
 	if readErr != nil {
-		return BatchResult{}, readErr
+		return Lockfile{}, readErr
 	}
 	if closeErr != nil {
-		return BatchResult{}, closeErr
+		return Lockfile{}, closeErr
 	}
 	lock, err := ParseLock(data)
 	if err != nil {
-		return BatchResult{}, err
+		return Lockfile{}, err
 	}
 	goos, goarch := core.platform()
 	expected := goos + "/" + goarch
 	if lock.Platform != expected {
-		return BatchResult{}, fmt.Errorf("lock platform %q does not match host %q", lock.Platform, expected)
+		return Lockfile{}, fmt.Errorf("lock platform %q does not match host %q", lock.Platform, expected)
+	}
+	return lock, nil
+}
+
+type Readiness struct {
+	ID      string
+	Problem string
+}
+
+// CheckLock uses only local metadata and artifacts. A filesystem mirror may
+// populate the verified cache through the same preflight used for replay.
+func (core *Core) CheckLock(ctx context.Context, input string) ([]Readiness, error) {
+	lock, err := core.readLock(input)
+	if err != nil {
+		return nil, err
+	}
+	guard, err := locking.ReadDirectoryWithTimeout(ctx, core.layout.Home, core.installer.LockTimeout)
+	if err != nil {
+		return nil, err
+	}
+	defer guard.Release()
+	if err := core.installer.Pending(); err != nil {
+		return nil, err
+	}
+	client := *core.installer.Client
+	client.Offline = true
+	manager := install.New(core.layout, &client)
+	catalog, openErr := registry.Open(filepath.Join(core.layout.Cache, "registry"))
+	results := make([]Readiness, 0, len(lock.Applications))
+	for _, entry := range lock.Applications {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		problem := openErr
+		if entry.Authority != "" {
+			problem = errors.New("manual private installation required")
+		} else if problem == nil {
+			item, err := core.resolveLockEntry(catalog, entry)
+			if err == nil {
+				err = manager.PreflightOffline(ctx, []*manifest.Manifest{item})
+			}
+			problem = err
+		}
+		result := Readiness{ID: entry.ID}
+		if problem != nil {
+			result.Problem = problem.Error()
+		}
+		results = append(results, result)
+	}
+	return results, ctx.Err()
+}
+
+// InstallLock applies exact entries from a lock through the official catalog.
+// Existing state is updated with Explicit=true, which lets the installer
+// converge pinned applications while retaining their pinned bit.
+func (core *Core) InstallLock(ctx context.Context, input string, forcePath bool, sink ProgressSink) (BatchResult, error) {
+	lock, err := core.readLock(input)
+	if err != nil {
+		return BatchResult{}, err
+	}
+	var catalog *registry.Catalog
+	var catalogErr error
+	resolve := func(entry LockEntry) (*manifest.Manifest, error) {
+		if entry.Authority != "" {
+			return nil, errors.New("private lock entry requires explicit private install/repair; lock replay cannot enroll authority")
+		}
+		if catalog == nil && catalogErr == nil {
+			catalog, catalogErr = core.catalog(ctx, nil)
+		}
+		if catalogErr != nil {
+			return nil, catalogErr
+		}
+		return core.resolveLockEntry(catalog, entry)
 	}
 	var offlineItems []*manifest.Manifest
 	if core.offline() {
 		var failures []error
 		for _, entry := range lock.Applications {
-			item, err := core.resolveExactLock(ctx, entry)
+			item, err := resolve(entry)
 			if err != nil {
 				failures = append(failures, fmt.Errorf("%s: %w", entry.ID, err))
 			}
@@ -316,7 +393,7 @@ func (core *Core) InstallLock(ctx context.Context, input string, forcePath bool,
 		if core.offline() {
 			item = offlineItems[i]
 		} else {
-			item, err = core.resolveExactLock(ctx, entry)
+			item, err = resolve(entry)
 		}
 		if err != nil {
 			result.Failed[entry.ID] = err.Error()
@@ -374,6 +451,12 @@ func (core *Core) resolveExactLock(ctx context.Context, entry LockEntry) (*manif
 	catalog, err := core.catalog(ctx, nil)
 	if err != nil {
 		return nil, err
+	}
+	return core.resolveLockEntry(catalog, entry)
+}
+func (core *Core) resolveLockEntry(catalog *registry.Catalog, entry LockEntry) (*manifest.Manifest, error) {
+	if entry.Authority != "" {
+		return nil, errors.New("private entry requires explicit private install/repair")
 	}
 	goos, goarch := core.platform()
 	item, err := catalog.ReleaseForPlatform(entry.ID, goos, goarch, entry.Version)

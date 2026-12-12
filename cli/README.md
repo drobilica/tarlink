@@ -3,20 +3,24 @@
 Generated from Cobra. Regenerate with `./scripts/update-cli-readme.sh`.
 
 - `tarlink [flags]` — Manage verified portable Linux applications
+  - `tarlink cache` — Manage cached artifacts
+    - `tarlink cache clean [flags]` — Remove cached artifact bytes, including offline copies
   - `tarlink completion <bash|zsh|fish|powershell>` — Generate a shell completion script
-  - `tarlink doctor` — Audit TarLink-managed state
+  - `tarlink doctor [app] [flags]` — Audit TarLink-managed state
   - `tarlink help [command]` — Help about any command
   - `tarlink info <app> [flags]` — Show application information
   - `tarlink install <app>... [flags]` — Install applications
   - `tarlink installed [flags]` — Write versioned installed-application JSON
-  - `tarlink list [flags]` — List available applications
+  - `tarlink list [flags]` — List installed applications
   - `tarlink lock [flags]` — Write an installed-state lock snapshot
+    - `tarlink lock check [file]` — Check local catalog and offline artifact readiness
   - `tarlink pin <app>` — Pin an installed application
   - `tarlink private` — Explicit private Recit enrollment and lifecycle
     - `tarlink private enroll --repository-id ID [flags]` — Enroll the approved private Recit GitHub authority
     - `tarlink private install recit[@version]` — install Recit from its enrolled private authority
     - `tarlink private repair recit[@version]` — repair Recit from its enrolled private authority
     - `tarlink private update recit[@version]` — update Recit from its enrolled private authority
+  - `tarlink recover` — Reconcile an interrupted activation
   - `tarlink refresh` — Refresh the application catalog
   - `tarlink registry` — Registry validation and maintainer tools
     - `tarlink registry add <owner/repo | release-asset-url> [flags]` — Construct a candidate manifest
@@ -41,10 +45,17 @@ Generated from Cobra. Regenerate with `./scripts/update-cli-readme.sh`.
     - `tarlink repository sync PATH [flags]` — Mirror approved artifacts additively
     - `tarlink repository verify PATH [flags]` — Verify repository metadata and artifact digests
   - `tarlink rollback <app>` — Roll back an application
+  - `tarlink runtime` — Inspect or repair referenced shared runtimes
+    - `tarlink runtime list` — List runtime references
+    - `tarlink runtime repair <app> [flags]` — Replace the exact shared runtime used by an official application
+    - `tarlink runtime verify` — Verify shared runtime baselines
   - `tarlink search <query> [flags]` — Search applications
+  - `tarlink self` — Manage TarLink itself
+    - `tarlink self update` — Upgrade the canonical TarLink binary
+  - `tarlink storage` — Report logical sizes of managed files
   - `tarlink uninstall <app>... [flags]` — Uninstall applications
   - `tarlink unpin <app>` — Unpin an installed application
-  - `tarlink update [app] [flags]` — Update TarLink itself or installed applications
+  - `tarlink update [app] [flags]` — Update installed applications
   - `tarlink verify [app] [flags]` — Compare installed payloads with local integrity baselines
   - `tarlink version` — Show TarLink version
   - `tarlink versions <app> [flags]` — Show application versions

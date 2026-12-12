@@ -61,6 +61,7 @@ func (core *Core) Verify(ctx context.Context, appID string) (VerifyReport, error
 			}
 		}
 	}
+	var valid []state.State
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return report, err
@@ -79,6 +80,7 @@ func (core *Core) Verify(ctx context.Context, appID string) (VerifyReport, error
 			report.Issues++
 			continue
 		}
+		valid = append(valid, installed)
 		for _, ref := range []struct{ retention, version, fingerprint, artifact string }{
 			{"current", installed.Current, installed.CurrentFingerprint, installed.Artifact},
 			{"previous", installed.Previous, installed.PreviousFingerprint, installed.PreviousArtifact},
@@ -110,5 +112,8 @@ func (core *Core) Verify(ctx context.Context, appID string) (VerifyReport, error
 			report.Payloads = append(report.Payloads, payload)
 		}
 	}
-	return report, nil
+	runtimes, err := core.runtimeReport(ctx, valid, true)
+	report.Issues += runtimes.Issues
+	report.Payloads = append(report.Payloads, runtimes.Payloads...)
+	return report, err
 }

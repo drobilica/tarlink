@@ -248,6 +248,23 @@ func TestFailedInstallRollsBackActivationBeforeIntegration(t *testing.T) {
 			t.Fatalf("rollback layer %d = %q, want it to mention %s", index, layers[index], want)
 		}
 	}
+	if !errors.Is(manager.Pending(), ErrConflict) {
+		t.Fatal("failed undo retired journal")
+	}
+	for _, path := range []string{filepath.Join(layout.Apps, "fixture"), layout.Desktop} {
+		if err := os.Chmod(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := manager.Recover(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Pending(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(layout.Desktop, "tarlink-fixture.desktop")); !os.IsNotExist(err) {
+		t.Fatal("stale desktop", err)
+	}
 }
 
 func TestFailedInstallReportsIncompleteIntegrationCleanupAndStillRemovesPayload(t *testing.T) {
@@ -263,6 +280,23 @@ func TestFailedInstallReportsIncompleteIntegrationCleanupAndStillRemovesPayload(
 	}
 	if _, err := os.Lstat(filepath.Join(layout.Apps, "fixture")); !os.IsNotExist(err) {
 		t.Fatalf("application root remains after integration cleanup failure: %v", err)
+	}
+	if !errors.Is(manager.Pending(), ErrConflict) {
+		t.Fatal("failed undo retired journal")
+	}
+	for _, path := range []string{layout.Desktop} {
+		if err := os.Chmod(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := manager.Recover(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Pending(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(layout.Desktop, "tarlink-fixture.desktop")); !os.IsNotExist(err) {
+		t.Fatal("stale desktop", err)
 	}
 }
 
@@ -299,6 +333,29 @@ func TestFailedInstallReportsPayloadLeftBehind(t *testing.T) {
 	}
 	if _, err := state.LoadForApp(layout, "fixture"); !os.IsNotExist(err) {
 		t.Fatalf("state exists after failed install: %v", err)
+	}
+	if !errors.Is(manager.Pending(), ErrConflict) {
+		t.Fatal("failed undo retired journal")
+	}
+	if err := os.Chmod(packagePath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	// Partial recursive cleanup changed the candidate. Recovery must refuse
+	// to guess ownership until the operator sets the remnants aside.
+	if err := manager.Recover(t.Context()); err == nil || manager.Pending() == nil {
+		t.Fatal("accepted partially removed candidate")
+	}
+	if err := os.Rename(packagePath, filepath.Join(layout.Home, "preserved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Recover(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Pending(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(layout.Desktop, "tarlink-fixture.desktop")); !os.IsNotExist(err) {
+		t.Fatal("stale desktop", err)
 	}
 }
 

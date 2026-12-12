@@ -244,6 +244,21 @@ func TestEnsureReusesCanonicalVerifiedArtifactCache(t *testing.T) {
 	if _, _, err := Ensure(context.Background(), layout, client, runtimeFor("4.0.2"), nil); err != nil {
 		t.Fatalf("second Ensure() error = %v", err)
 	}
+	v := runtimeFor("4.0.1")
+	path, _, err := Ensure(t.Context(), layout, client, v, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(path, "_v2-entry-point")
+	if err := os.WriteFile(entry, []byte("damage"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Repair(t.Context(), layout, client, v, nil); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(entry); err != nil || len(data) != 0 {
+		t.Fatal("damaged runtime after repair", err)
+	}
 	if requests != 1 {
 		t.Fatalf("runtime requests = %d, want 1 (canonical cache reuse)", requests)
 	}
