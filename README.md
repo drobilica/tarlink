@@ -10,7 +10,13 @@ installation. Linux amd64 and arm64 are supported when upstream artifacts exist.
 
 ## Quick start
 
-Install TarLink:
+Choose a stable tag from [GitHub Releases](https://github.com/drobilica/tarlink/releases).
+To inspect the installer first, download `install.sh` from that tag into a
+new directory, read it, then run `sh install.sh "$tag"` with the same tag
+in the shell variable `tag`. The script and checksums share a publisher.
+See the [delivery trust decision](docs/delivery-trust-decision.md).
+
+For a quick install using the current main-branch script:
 
 ```sh
 curl -fL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/drobilica/tarlink/main/install.sh | sh
@@ -25,7 +31,7 @@ tarlink
 
 The installer resolves the latest stable release and verifies its official
 binary against `checksums.txt`. Updates to TarLink itself are explicit:
-`tarlink update`
+`tarlink self update`
 verifies and atomically replaces the canonical owned binary.
 
 To remove TarLink and every managed application:
@@ -42,7 +48,8 @@ notes. TarLink is pre-1.0; manifest and command interfaces may change.
 
 ```sh
 tarlink search <query>
-tarlink list --installed
+tarlink list
+tarlink list --available
 tarlink install <app>...
 tarlink update <app>
 tarlink update --all --dry-run
@@ -50,14 +57,21 @@ tarlink update --all --dry-run --json
 tarlink rollback <app>
 tarlink uninstall <app>...
 tarlink doctor
+tarlink doctor <app> --json
 tarlink verify <app>
 tarlink verify --all
 tarlink repair <app>
 ```
 
+In v0.20, `list` reads every installed application from local state, including
+private and withdrawn applications. Use `list --available` for catalog browsing.
+The separate `installed --json` interface keeps its versioned consumer schema.
+Bare `update` is rejected. Choose an application, `--all`, or `self update`.
+
 Registry-dependent commands refresh the official catalog when needed;
-`tarlink refresh` and online `tarlink update <app>` always check it explicitly.
-A single-app update reports when it falls back to the last verified catalog. `tarlink doctor` audits managed
+`tarlink refresh` and online update plans with official applications always
+check it explicitly. Both single and bulk updates report fallback to the last
+verified catalog. Private applications require explicit private updates. `tarlink doctor` audits managed
 state, payloads, executable links, and desktop integration without running apps.
 Use `tarlink repair <app>` to restore the exact installed package and missing
 integration entries without changing its pin or rollback history. Repair needs
@@ -74,11 +88,30 @@ self-updates report **changed**, which does not by itself mean corruption;
 adjacent `appimage.home` and `appimage.config` portable data are excluded.
 Baselines are recorded by new installations and repairs; older payloads report
 **unavailable** until explicitly repaired or replaced by an update. Verification
-returns exit code 13 for differences or unavailable checks. It does not verify
-shared runtimes, external user data, or desktop integration (use `doctor` for
-integration checks). Repair replaces the entire current payload, potentially
-undoing self-updates and removing portable data stored inside it; preserve that
-data before requesting repair. Concurrent writes can require a verification rerun.
+returns exit code 13 for differences or unavailable checks. Verification also checks each referenced shared runtime once.
+Use `doctor` for integration checks. External user data is outside this audit.
+Concurrent writes can require a rerun.
+
+### Recovery and storage
+
+- Close applications before changing packages. Move adjacent `appimage.home`
+  and `appimage.config` data outside the managed tree first. TarLink refuses
+  replacement and removal when these paths are detected. Other files written
+  into managed packages can still be lost, including self-updated binaries.
+- After interrupted activation, inspect `tarlink doctor`, then run
+  `tarlink recover`. Recovery is local. It checks the recorded package,
+  activation and integrations, and refuses ambiguous repairs. Preserve the
+  journal and affected files if recovery reports a conflict.
+- `tarlink runtime list` shows applications sharing each deployment.
+  `tarlink runtime verify` checks those deployments. Close all affected apps
+  before `tarlink runtime repair <app>` or add `--previous` to select the
+  runtime retained for rollback. Repair uses the exact approved official
+  application identity in the local catalog. Refresh it first if missing.
+- `tarlink storage` reports logical file sizes. `tarlink cache clean --dry-run`
+  previews removal of cached artifact bytes. `tarlink cache clean` removes
+  those objects, including private cache copies. Installed packages, rollback
+  payloads, runtimes, registry metadata and external repositories stay in place.
+  Offline replay can lose access to its only local artifact copies.
 
 `update --dry-run` previews current and target versions, channels, package
 fingerprints, runtime changes, pin skips, resolution failures, and the package
@@ -128,9 +161,15 @@ approved catalog metadata.
 
 ```sh
 tarlink lock
+tarlink lock check tarlink.lock
 tarlink install -f tarlink.lock
 tarlink installed --json | tarlink-data sync
 ```
+
+`lock check` validates offline resource availability against local metadata and
+may populate the cache from configured filesystem repositories. It reports
+private entries for manual installation. It cannot predict later extraction,
+free space or integration conflicts.
 
 A lock records exact platforms, channels, versions, and package fingerprints.
 Replay resolves entries through the official catalog, rejects changed package

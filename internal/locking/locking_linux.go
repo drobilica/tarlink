@@ -159,6 +159,16 @@ func AcquireExistingWithTimeout(ctx context.Context, path string, timeout time.D
 }
 
 func AcquireDirectoryWithTimeout(ctx context.Context, directory string, timeout time.Duration) (*Lock, error) {
+	return directoryLock(ctx, directory, timeout, false)
+}
+
+// ReadDirectoryWithTimeout permits concurrent snapshot readers while
+// excluding all lifecycle publishers, including full removal.
+func ReadDirectoryWithTimeout(ctx context.Context, directory string, timeout time.Duration) (*Lock, error) {
+	return directoryLock(ctx, directory, timeout, true)
+}
+
+func directoryLock(ctx context.Context, directory string, timeout time.Duration, shared bool) (*Lock, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -193,7 +203,7 @@ func AcquireDirectoryWithTimeout(ctx context.Context, directory string, timeout 
 		_ = f.Close()
 		return nil, errors.New("lock path is not a directory")
 	}
-	return acquireOpened(ctx, f, timeout, false)
+	return acquireOpened(ctx, f, timeout, shared)
 }
 
 func acquireOpened(ctx context.Context, file *os.File, timeout time.Duration, shared bool) (*Lock, error) {

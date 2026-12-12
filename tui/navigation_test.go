@@ -476,3 +476,13 @@ func TestNotInstalledKeepsBatchInstallBehavior(t *testing.T) {
 		t.Fatalf("selected batch did not resolve: busy=%q command=%v", m.busy, command)
 	}
 }
+
+func TestLocalInventorySurvivesCatalogFailure(t *testing.T) {
+	m := model{screen: screenAvailable, width: 110, height: 30, theme: newTheme(false)}
+	next, _ := m.Update(loadedMsg{installed: []app.Application{{ID: "localonly", Name: "LocalOnly", InstalledVersion: "1"}}, err: fmt.Errorf("catalog unavailable")})
+	got := next.(model)
+	view := ansi.Strip(got.View().Content)
+	if got.screen != screenInstalled || !strings.Contains(view, "LocalOnly") || strings.Contains(view, "Updates 0") {
+		t.Fatalf("local inventory missing or stale count: %q", view)
+	}
+}

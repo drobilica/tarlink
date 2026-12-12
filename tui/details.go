@@ -70,6 +70,13 @@ func (m model) detailLines(lines []string) []string {
 		lipgloss.NewStyle().Width(nameWidth).Render(m.theme.panel.Render(truncate(detailName(&value), nameWidth, "…"))),
 		lipgloss.NewStyle().PaddingLeft(1).Render(statusStyle.Render(status))),
 		m.theme.muted.Render(truncate(value.Summary, width, "…")), "")
+	if value.InstalledVersion != "" && value.RegistryVersion == "" {
+		label := "Local installation · catalog details unavailable"
+		if value.Authority != "" {
+			label = "Private installation · use tarlink private update " + value.ID
+		}
+		lines = append(lines, m.theme.warning.Render(truncate(label, width, "…")))
+	}
 	channel := value.InstalledChannel
 	if channel == "" {
 		channel = value.DefaultChannel

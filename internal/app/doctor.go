@@ -8,45 +8,74 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 
 	"github.com/drobilica/tarlink/internal/appimage"
+	"github.com/drobilica/tarlink/internal/filesystem"
 	"github.com/drobilica/tarlink/internal/integration"
+	"github.com/drobilica/tarlink/internal/manifest"
 	"github.com/drobilica/tarlink/internal/state"
 )
 
 // DoctorCheck is one read-only doctor observation.
 type DoctorCheck struct {
-	Label  string
-	Status string // ok, warning, or error
-	Detail string
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Status string `json:"status"` // ok, warning, or error
+	Detail string `json:"detail"`
 }
 
 type DoctorApplication struct {
-	ID     string
-	Checks []DoctorCheck
+	ID     string        `json:"id"`
+	Checks []DoctorCheck `json:"checks"`
 }
 
 // DoctorReport contains the complete integrity audit. A report is returned
 // even when individual installations are damaged; only inability to perform
 // the audit itself is returned as an error.
 type DoctorReport struct {
-	Global       []DoctorCheck
-	Applications []DoctorApplication
-	Errors       int
-	Warnings     int
+	Global       []DoctorCheck       `json:"global"`
+	Applications []DoctorApplication `json:"applications"`
+	Errors       int                 `json:"errors"`
+	Warnings     int                 `json:"warnings"`
+}
+
+func diagnosticID(label string) string {
+	key, _, _ := strings.Cut(label, " ")
+	switch key {
+	case "~/.local/bin":
+		return "bin"
+	case "executable:":
+		return "executable"
+	}
+	return strings.ToLower(key)
 }
 
 // Doctor audits TarLink state without acquiring lifecycle locks or changing
 // any filesystem object. It never executes an installed application.
 func (core *Core) Doctor(ctx context.Context) (DoctorReport, error) {
+	return core.DoctorFor(ctx, "")
+}
+func (core *Core) Recover(ctx context.Context) error { return core.installer.Recover(ctx) }
+func (core *Core) DoctorFor(ctx context.Context, selected string) (DoctorReport, error) {
 	var report DoctorReport
+	if selected != "" {
+		if err := filesystem.ValidateID(selected); err != nil {
+			return report, err
+		}
+	}
 	check := func(target *[]DoctorCheck, label, status, detail string) {
-		*target = append(*target, DoctorCheck{Label: label, Status: status, Detail: detail})
+		*target = append(*target, DoctorCheck{ID: diagnosticID(label), Label: label, Status: status, Detail: detail})
 		if status == "error" {
 			report.Errors++
 		}
 		if status == "warning" {
 			report.Warnings++
+		}
+	}
+	if core.installer != nil {
+		if err := core.installer.Pending(); err != nil {
+			check(&report.Global, "activation.pending", "error", err.Error())
 		}
 	}
 	stateRootHealthy := false
@@ -107,6 +136,9 @@ func (core *Core) Doctor(ctx context.Context) (DoctorReport, error) {
 		check(&report.Global, "~/.local/bin", "ok", "available")
 	}
 
+	if selected != "" && !stateRootHealthy && report.Errors == 0 {
+		return report, fmt.Errorf("%s is not installed", selected)
+	}
 	if !stateRootHealthy {
 		return report, nil
 	}
@@ -116,7 +148,13 @@ func (core *Core) Doctor(ctx context.Context) (DoctorReport, error) {
 	} else if err != nil {
 		return report, fmt.Errorf("list state directory: %w", err)
 	}
+	found := false
+	cache := runtimeChecks{}
 	for _, entry := range entries {
+		if selected != "" && entry.Name() != selected+".json" {
+			continue
+		}
+		found = true
 		if ctx != nil {
 			select {
 			case <-ctx.Done():
@@ -139,7 +177,7 @@ func (core *Core) Doctor(ctx context.Context) (DoctorReport, error) {
 		}
 		application := DoctorApplication{ID: id}
 		add := func(label, status, detail string) {
-			application.Checks = append(application.Checks, DoctorCheck{Label: label, Status: status, Detail: detail})
+			application.Checks = append(application.Checks, DoctorCheck{ID: diagnosticID(label), Label: label, Status: status, Detail: detail})
 			if status == "error" {
 				report.Errors++
 			}
@@ -160,8 +198,31 @@ func (core *Core) Doctor(ctx context.Context) (DoctorReport, error) {
 		}
 		if validState {
 			core.auditApplication(value, add)
+			for i, v := range []*manifest.Runtime{value.Runtime, value.PreviousRuntime} {
+				if v == nil {
+					continue
+				}
+				p := cache.check(ctx, core, v)
+				if err := ctx.Err(); err != nil {
+					return report, err
+				}
+				status := "ok"
+				if p.Status != "ok" {
+					status = "error"
+					if value.Authority == "" {
+						p.Detail += ". Run tarlink runtime repair " + id
+						if i == 1 {
+							p.Detail += " --previous"
+						}
+					}
+				}
+				add([]string{"runtime.current", "runtime.previous"}[i], status, v.ID+" "+v.Version+" "+p.Detail)
+			}
 		}
 		report.Applications = append(report.Applications, application)
+	}
+	if selected != "" && !found {
+		return report, fmt.Errorf("%s is not installed", selected)
 	}
 	sort.Slice(report.Applications, func(i, j int) bool { return report.Applications[i].ID < report.Applications[j].ID })
 	return report, nil

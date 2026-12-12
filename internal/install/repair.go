@@ -96,6 +96,9 @@ func (manager *Manager) repairUnlocked(ctx context.Context, item *manifest.Manif
 	if err := integration.ValidateOwnedForRemoval(spec); err != nil {
 		return outcome, err
 	}
+	if err := manager.protectPortableData(item.ID); err != nil {
+		return outcome, err
+	}
 	manager.ensureArtifactCache()
 	if err := manager.PreflightOffline(ctx, []*manifest.Manifest{item}); err != nil {
 		return outcome, err
@@ -162,6 +165,9 @@ func (manager *Manager) repairUnlocked(ctx context.Context, item *manifest.Manif
 		return unix.Renameat2(unix.AT_FDCWD, materialized.applicationRoot, unix.AT_FDCWD, finalPath, unix.RENAME_EXCHANGE)
 	}
 	if existed {
+		if err := protectPackage(finalPath); err != nil {
+			return outcome, err
+		}
 		err = exchange()
 	} else {
 		err = os.Rename(materialized.applicationRoot, finalPath)

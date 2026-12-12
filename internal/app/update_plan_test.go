@@ -107,9 +107,10 @@ func TestUpdatePlanPreviewAndApplySameVersionPackageChange(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(before, after) {
 		t.Fatalf("preview changed state: %v", err)
 	}
-	if len(*requests) != 0 {
-		t.Fatalf("preview acquired artifacts: %v", *requests)
+	if len(*requests) != 1 || !strings.HasPrefix((*requests)[0], "https://codeload.github.com/") {
+		t.Fatalf("expected only refresh: %v", *requests)
 	}
+	*requests = nil
 	encoded, err := json.Marshal(plan)
 	if err != nil {
 		t.Fatal(err)
@@ -154,6 +155,10 @@ func TestUpdatePlanRejectsStaleOrModifiedReviewBeforeAcquisition(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if len(*requests) != 1 || !strings.HasPrefix((*requests)[0], "https://codeload.github.com/") {
+				t.Fatalf("expected only refresh: %v", *requests)
+			}
+			*requests = nil
 			switch change {
 			case "pin":
 				if err := core.Pin(ctx, "bravo"); err != nil {
@@ -445,8 +450,12 @@ func TestExplicitUpdateRefreshesFreshCatalogAndReportsFallback(t *testing.T) {
 		t.Fatalf("fresh plan=%+v calls=%d err=%v", plan, calls, err)
 	}
 	fail = true
+	bulk, err := core.PlanUpdates(t.Context(), nil)
+	if err != nil || bulk.CheckedAt == "" || !strings.Contains(bulk.RegistryWarning, "last verified catalog") {
+		t.Fatalf("bulk fallback: %+v %v", bulk, err)
+	}
 	fallback, err := core.PlanUpdates(t.Context(), []string{"alpha"})
-	if err != nil || calls != 2 || fallback.RegistryRevision != plan.RegistryRevision || !reflect.DeepEqual(fallback.Applications, plan.Applications) || !strings.Contains(fallback.RegistryWarning, "last verified catalog") {
+	if err != nil || calls != 3 || fallback.RegistryRevision != plan.RegistryRevision || !reflect.DeepEqual(fallback.Applications, plan.Applications) || !strings.Contains(fallback.RegistryWarning, "last verified catalog") {
 		t.Fatalf("fallback plan=%+v calls=%d err=%v", fallback, calls, err)
 	}
 }

@@ -44,7 +44,7 @@ func TestVerifyCommand(t *testing.T) {
 	if code := runner.Run(context.Background(), []string{"verify", "fixture"}); code == 0 {
 		t.Fatal("error succeeded")
 	}
-	for _, args := range [][]string{{"verify"}, {"verify", "one", "two"}, {"verify", "--all", "one"}, {"verify", "--offline", "one"}} {
+	for _, args := range [][]string{{"verify", "one", "two"}, {"verify", "--all", "one"}, {"verify", "--offline", "one"}} {
 		if code := runner.Run(context.Background(), args); code != exitInvalidArguments {
 			t.Fatalf("args %v: %d", args, code)
 		}
