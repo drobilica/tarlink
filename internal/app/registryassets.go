@@ -15,13 +15,16 @@ func assessRegistryAssets(appID, platform, format string, names []string) freshn
 	for _, name := range names {
 		reason := ""
 		assetPlatform := registryUpdateAssetPlatform(name)
+		selected := freshness.AssetPlatform(appID, name)
 		if assetPlatform == "" {
-			assetPlatform = freshness.AssetPlatform(appID, name)
+			assetPlatform = selected
 		}
 		switch {
 		case !freshness.MatchesAsset(appID, name):
 			reason = "excluded by reviewed application rule"
-		case registryAssetFormat(name) != format:
+		case freshness.HasAssetSelector(appID, platform) && selected != platform:
+			reason = "excluded by reviewed platform selector"
+		case registryAssetFormat(name) != format && !(format == "elf" && registryAssetFormat(name) == "" && selected == platform):
 			reason = fmt.Sprintf("format %q does not match %q", registryAssetFormat(name), format)
 		case assetPlatform == "":
 			reason = "no unambiguous Linux architecture in filename"

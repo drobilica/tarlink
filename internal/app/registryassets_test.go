@@ -59,3 +59,38 @@ func TestSolidCraftRegistryAssets(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewedReleaseNames(t *testing.T) {
+	for id, name := range map[string]string{
+		"conker-recompiled":  "ConkerRecompiled-V0.1.7-Linux.tar.gz",
+		"openggf":            "OpenGGF-linux.tar.gz",
+		"pixelorama":         "Pixelorama-Linux-64bit.tar.gz",
+		"shipwright":         "SoH-Dewey-Charlie.appimage",
+		"trx":                "TRX-1.12-Linux.zip",
+		"godot":              "Godot_v4.8-stable_linux.x86_64.zip",
+		"mega-man-x5-recomp": "MegaManX5Recomp-v1.0.4-linux-x86_64.AppImage",
+	} {
+		names := []string{name, "Godot_v4.8-stable_linux.x86_64.debugsymbols.zip", "Godot_v4.8-stable_mono_linux_x86_64.zip", "Pixelorama-Linux-32bit.tar.gz", "MegaManX5Recomp-v1.0.4-playtest-linux-x86_64.AppImage"}
+		if id != "godot" && id != "mega-man-x5-recomp" {
+			names = []string{name, "other-linux.zip", "Pixelorama-Linux-32bit.tar.gz"}
+		}
+		a := assessRegistryAssets(id, "linux-amd64", registryAssetFormat(name), names)
+		if len(a.Matches) != 1 || a.Matches[0] != name {
+			t.Errorf("%s: %+v", id, a)
+		}
+		if a := assessRegistryAssets(id, "linux-arm64", registryAssetFormat(name), []string{name}); len(a.Matches) > 0 {
+			t.Error(id)
+		}
+	}
+}
+
+func TestTargetTripleSelection(t *testing.T) {
+	names := []string{"bat-v0.27.0-x86_64-unknown-linux-gnu.tar.gz", "bat-v0.27.0-x86_64-unknown-linux-musl.tar.gz", "bat-v0.27.0-aarch64-unknown-linux-musl.tar.gz"}
+	a := assessRegistryAssets("bat", "linux-amd64", "tar.gz", names)
+	if a.Status != "matched" || a.Matches[0] != names[1] {
+		t.Fatal(a)
+	}
+	if assessRegistryAssets("bat", "linux-amd64", "tar.gz", names[:1]).Status != "missing" {
+		t.Fatal("unexpected fallback")
+	}
+}

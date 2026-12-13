@@ -29,6 +29,7 @@ import (
 	"github.com/drobilica/tarlink/internal/download"
 	"github.com/drobilica/tarlink/internal/filesystem"
 	"github.com/drobilica/tarlink/internal/freshness"
+	"github.com/drobilica/tarlink/internal/standalone"
 )
 
 const DiscoveryTTL = 24 * time.Hour
@@ -42,6 +43,9 @@ const maxDesktopMetadataFiles = 8
 
 var repoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 var gitObjectPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
+var tripleAMD64 = regexp.MustCompile(`(?i)(^|[^a-z0-9])x86_64-(unknown-)?linux-(gnu|musl)([^a-z0-9]|$)`)
+var tripleARM64 = regexp.MustCompile(`(?i)(^|[^a-z0-9])aarch64-(unknown-)?linux-(gnu|musl)([^a-z0-9]|$)`)
+
 var linuxAMD64Pattern = regexp.MustCompile(`(?i)(^|[^a-z0-9])linux[-_.]?(x64|amd64|x86[-_.]?64)([^a-z0-9]|$)`)
 var linuxARM64Pattern = regexp.MustCompile(`(?i)(^|[^a-z0-9])linux[-_.]?(arm64|aarch64)([^a-z0-9]|$)`)
 var linux64Pattern = regexp.MustCompile(`(?i)(^|[^a-z0-9])linux64([^a-z0-9]|$)`)
@@ -124,18 +128,15 @@ func ParseReleaseAssetURL(raw string) (ReleaseAssetTarget, error) {
 // intentionally left unresolved.
 func InferPlatform(assetName string) string {
 	name := strings.TrimSpace(assetName)
-	if linuxAMD64Pattern.MatchString(name) {
+	amd := linuxAMD64Pattern.MatchString(name) || tripleAMD64.MatchString(name) || linux64Pattern.MatchString(name)
+	arm := linuxARM64Pattern.MatchString(name) || tripleARM64.MatchString(name)
+	if amd == arm {
+		return ""
+	}
+	if amd {
 		return "linux-amd64"
 	}
-	if linuxARM64Pattern.MatchString(name) {
-		return "linux-arm64"
-	}
-	// linux64 is a conventional shorthand for Linux amd64, but only accept
-	// it as a complete token to avoid interpreting unrelated names.
-	if linux64Pattern.MatchString(name) {
-		return "linux-amd64"
-	}
-	return ""
+	return "linux-arm64"
 }
 
 // TargetArchitecture derives the expected target architecture of a release
@@ -1503,9 +1504,24 @@ func inspectVerified(ctx context.Context, artifact Artifact, format archive.Form
 			format = archive.FormatTarGz
 		} else if bytes.HasPrefix(b, []byte{0xfd, '7', 'z', 'X', 'Z', 0}) {
 			format = archive.FormatTarXZ
+		} else if bytes.HasPrefix(b, []byte("BZh")) {
+			format = archive.FormatTarBZ2
+		} else if bytes.HasPrefix(b, []byte{0x28, 0xb5, 0x2f, 0xfd}) {
+			format = archive.FormatTarZST
+		} else if bytes.HasPrefix(b, []byte("\x7fELF")) {
+			format = "elf"
 		} else {
 			return Inspection{ArtifactType: "unknown", ComputedDigests: inspection.ComputedDigests, Blockers: []string{"UNSUPPORTED_ARTIFACT"}}, nil
 		}
+	}
+	if format == "elf" {
+		inspection.ArtifactType = "elf"
+		if err := standalone.Validate(f, n, expectedArch); err != nil {
+			inspection.Blockers = []string{"UNSUPPORTED_ARTIFACT"}
+		} else {
+			inspection.Executables = []string{"elf"}
+		}
+		return inspection, nil
 	}
 	root, err := os.MkdirTemp(filepath.Dir(artifact.Path), ".tarlink-inspect-")
 	if err != nil {

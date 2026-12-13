@@ -40,6 +40,11 @@ func (r Runner) registryUpdateCommand() *cobra.Command {
 							return err
 						}
 					}
+					if result.Health != "" {
+						if _, err = fmt.Fprintf(r.Stdout, " [%s]", result.Health); err != nil {
+							return err
+						}
+					}
 					if result.Reason != "" {
 						if _, err = fmt.Fprintf(r.Stdout, " (%s)", result.Reason); err != nil {
 							return err

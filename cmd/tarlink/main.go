@@ -38,18 +38,23 @@ func main() {
 	// only local state and replaces this process with the compiled closure.
 	// It cannot refresh the registry, download, or select another runtime.
 	if len(os.Args) >= 2 && os.Args[1] == "run" {
-		if len(os.Args) < 3 || os.Args[2] == "" {
-			os.Exit(runner.Fail(fmt.Errorf("usage: tarlink run <app-id> [-- <arguments...>]")))
+		if len(os.Args) < 3 || os.Args[2] == "" || (os.Args[2] == "--app-data" && len(os.Args) != 4) {
+			os.Exit(runner.Fail(fmt.Errorf("usage: tarlink run <app-id> [-- <arguments...>] | tarlink run --app-data devilutionx")))
 		}
 		core, err := app.NewCore(layout, client)
 		if err != nil {
 			os.Exit(runner.Fail(err))
 		}
-		arguments := append([]string(nil), os.Args[3:]...)
-		if len(arguments) > 0 && arguments[0] == "--" {
-			arguments = arguments[1:]
+		var launch app.Launch
+		if os.Args[2] == "--app-data" {
+			launch, err = core.PrepareDataRun(os.Args[3])
+		} else {
+			arguments := append([]string(nil), os.Args[3:]...)
+			if len(arguments) > 0 && arguments[0] == "--" {
+				arguments = arguments[1:]
+			}
+			launch, err = core.PrepareRun(os.Args[2], arguments)
 		}
-		launch, err := core.PrepareRun(os.Args[2], arguments)
 		if err != nil {
 			os.Exit(runner.Fail(err))
 		}

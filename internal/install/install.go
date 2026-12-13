@@ -21,6 +21,7 @@ import (
 	"github.com/drobilica/tarlink/internal/locking"
 	"github.com/drobilica/tarlink/internal/manifest"
 	taruntime "github.com/drobilica/tarlink/internal/runtime"
+	"github.com/drobilica/tarlink/internal/standalone"
 	"github.com/drobilica/tarlink/internal/state"
 )
 
@@ -409,16 +410,26 @@ func (manager *Manager) materializeArtifact(ctx context.Context, item *manifest.
 		}
 	}()
 	var applicationRoot string
-	if item.Release.Archive == "appimage" {
-		manager.report(progress, "validating-appimage", 0, 0)
-		if err := appimage.ValidateReader(artifact.File, item.Platform.Arch); err != nil {
-			return materializedArtifact{}, err
+	if item.Release.Archive == "elf" || item.Release.Archive == "appimage" {
+		if item.Release.Archive == "elf" {
+			info, err := artifact.File.Stat()
+			if err != nil {
+				return materializedArtifact{}, err
+			}
+			if err := standalone.Validate(artifact.File, info.Size(), item.Platform.Arch); err != nil {
+				return materializedArtifact{}, err
+			}
+		} else {
+			manager.report(progress, "validating-appimage", 0, 0)
+			if err := appimage.ValidateReader(artifact.File, item.Platform.Arch); err != nil {
+				return materializedArtifact{}, err
+			}
 		}
 		applicationRoot = stage
 		if _, err := artifact.File.Seek(0, io.SeekStart); err != nil {
 			return materializedArtifact{}, err
 		}
-		destination := filepath.Join(stage, "appimage")
+		destination := filepath.Join(stage, item.Release.Archive)
 		out, createErr := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
 		if createErr == nil {
 			_, createErr = io.Copy(out, artifact.File)
@@ -428,10 +439,10 @@ func (manager *Manager) materializeArtifact(ctx context.Context, item *manifest.
 			}
 		}
 		if createErr != nil {
-			return materializedArtifact{}, fmt.Errorf("stage AppImage: %w", createErr)
+			return materializedArtifact{}, fmt.Errorf("stage executable: %w", createErr)
 		}
 		if err := os.Chmod(destination, 0o755); err != nil {
-			return materializedArtifact{}, fmt.Errorf("set AppImage permission: %w", err)
+			return materializedArtifact{}, fmt.Errorf("set executable permission: %w", err)
 		}
 	} else {
 		outer := filepath.Join(stage, "outer")

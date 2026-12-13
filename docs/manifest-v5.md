@@ -146,3 +146,16 @@ pre-1.0 break; schema v4 is not parsed or migrated at runtime.
 
 The canonical example is
 [manifest-v5.example.yaml](../schema/manifest-v5.example.yaml).
+
+## Additional portable formats
+
+Top-level artifacts also accept `tar.bz2` and `tar.zst` with the same tar
+path, link and extraction limits. Zstandard decoding is single-threaded with
+a 128 MiB decoder memory limit. Nested archive formats are unchanged.
+
+For a standalone Linux ELF64 executable, use `archive: elf` and one executable
+with `path: elf` and an explicit command name. TarLink checks the target
+machine and executable entry segment before staging. Bundled icons, nested
+archives and AppImages disguised as standalone executables are rejected.
+Older clients cannot parse these formats. Check client compatibility before
+introducing them into a shared registry.

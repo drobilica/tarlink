@@ -17,6 +17,7 @@ import (
 
 	"github.com/drobilica/tarlink/internal/archive"
 	"github.com/drobilica/tarlink/internal/download"
+	"github.com/drobilica/tarlink/internal/freshness"
 	"github.com/drobilica/tarlink/internal/manifest"
 	"github.com/drobilica/tarlink/internal/research"
 	"go.yaml.in/yaml/v3"
@@ -99,13 +100,14 @@ type RegistryAddOptions struct {
 }
 
 type RegistryAddResult struct {
-	Status    string                  `json:"status"`
-	Candidate RegistryCandidate       `json:"resolved"`
-	Required  []RegistryRequiredInput `json:"required,omitempty"`
-	Manifest  *manifest.Document      `json:"manifest,omitempty"`
-	YAML      []byte                  `json:"-"`
-	Edit      *RegistryEditReport     `json:"edit,omitempty"`
-	Output    string                  `json:"output,omitempty"`
+	SuggestedUpstream string                  `json:"suggested_upstream_yaml,omitempty"`
+	Status            string                  `json:"status"`
+	Candidate         RegistryCandidate       `json:"resolved"`
+	Required          []RegistryRequiredInput `json:"required,omitempty"`
+	Manifest          *manifest.Document      `json:"manifest,omitempty"`
+	YAML              []byte                  `json:"-"`
+	Edit              *RegistryEditReport     `json:"edit,omitempty"`
+	Output            string                  `json:"output,omitempty"`
 }
 
 // RegistryOnboardingService is maintainer-only and never changes an official
@@ -399,7 +401,7 @@ func CompleteRegistryCandidate(candidate RegistryCandidate, options RegistryAddO
 	if _, err := manifest.ParseBytes(yamlBytes); err != nil {
 		return RegistryAddResult{}, fmt.Errorf("generated manifest: %w", err)
 	}
-	return RegistryAddResult{Status: "ready", Candidate: candidate, Manifest: document, YAML: yamlBytes}, nil
+	return RegistryAddResult{Status: "ready", Candidate: candidate, Manifest: document, YAML: yamlBytes, SuggestedUpstream: freshness.SuggestRule(options.ID, candidate.Repository, candidate.Release, candidate.Asset, candidate.Platform)}, nil
 }
 
 func (m *Maintainer) deriveRegistryCandidate(ctx context.Context, target research.ReleaseAssetTarget, refresh bool) (RegistryCandidate, []RegistryRequiredInput, error) {
@@ -435,6 +437,9 @@ func (m *Maintainer) deriveRegistryCandidate(ctx context.Context, target researc
 	if candidate.Archive == "appimage" {
 		candidate.Executable = "appimage"
 		candidate.Executables = []string{"appimage"}
+	}
+	if candidate.Platform == "" && strings.Contains(strings.ToLower(asset.Name), "linux") {
+		candidate.Platform = research.InspectedPlatform(inspection)
 	}
 	sort.Strings(candidate.Executables)
 	sort.Strings(candidate.Icons)
@@ -634,6 +639,9 @@ func candidateDocument(candidate RegistryCandidate, options RegistryAddOptions) 
 		return nil, errors.New("candidate has unresolved required fields")
 	}
 	exeName := filepath.Base(candidate.Executable)
+	if candidate.Archive == "elf" {
+		exeName = options.ID
+	}
 	path := candidate.Executable
 	if candidate.Archive == "appimage" {
 		path = "appimage"

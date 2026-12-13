@@ -568,3 +568,17 @@ func TestRegistryApplyRetriesTransientAPIFailure(t *testing.T) {
 		t.Fatalf("report=%+v requests=%d downloads=%d err=%v", report, requests, *downloads, err)
 	}
 }
+
+func TestUpstreamHealth(t *testing.T) {
+	for _, tc := range []struct {
+		reason string
+		code   int
+		want   string
+	}{
+		{"upstream_http_error", 451, "blocked"}, {"upstream_http_error", 403, "failed"}, {"missing_platform_asset", 0, "review"}, {"ambiguous_platform_asset", 0, "review"}, {"desktop_icon_changed", 0, "review"}, {"apply_failed", 0, "failed"}, {"artifact_download_failed", 0, "failed"},
+	} {
+		if got := upstreamHealth(RegistryApplyResult{Status: "error", Reason: tc.reason, HTTPStatus: tc.code}); got != tc.want {
+			t.Error(tc, got)
+		}
+	}
+}

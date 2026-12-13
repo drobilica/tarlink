@@ -868,7 +868,7 @@ func classifyAssets(e *DiscoveryEntry, p quiverPlatformEntry, releaseFilter stri
 		if format == "appimage" {
 			e.Preferred.Assets = appendUnique(e.Preferred.Assets, name)
 			e.Preferred.Format = "appimage"
-		} else if format == "tar.gz" || format == "tar.xz" || format == "zip" {
+		} else if format == "tar.gz" || format == "tar.xz" || format == "tar.bz2" || format == "tar.zst" || format == "elf" || format == "zip" {
 			addAssetGroup(&e.Alternatives, format, name)
 		}
 	}
@@ -935,7 +935,7 @@ func appendUnique(v []string, s string) []string {
 	return v
 }
 func sortAssetGroups(v []DiscoveryAssetGroup) {
-	order := map[string]int{"tar.gz": 0, "tar.xz": 1, "zip": 2, "deb": 3}
+	order := map[string]int{"tar.gz": 0, "tar.xz": 1, "zip": 2, "tar.bz2": 3, "tar.zst": 4, "elf": 5, "deb": 6}
 	for i := range v {
 		sort.Strings(v[i].Assets)
 	}
