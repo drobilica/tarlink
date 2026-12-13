@@ -63,3 +63,13 @@ func TestReviewedReleasePageSize(t *testing.T) {
 		}
 	}
 }
+
+func TestSuggestRule(t *testing.T) {
+	data := SuggestRule("demo", "org/demo", "v1.2.3", "demo+test-1.2.3-linux.tar.gz", "linux-amd64")
+	if _, err := LoadRules([]byte(data)); err != nil {
+		t.Fatal(err)
+	}
+	if SuggestRule("demo", "org/demo", "v1", "../file", "linux-amd64") != "" {
+		t.Fatal("accepted path")
+	}
+}

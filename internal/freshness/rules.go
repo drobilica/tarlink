@@ -65,6 +65,11 @@ func Resolve(appID string, artifactURLs []string) (Decision, error) {
 // prefix before the existing platform, format, digest and inspection checks.
 func MatchesAsset(appID, asset string) bool {
 	rule, ok := approvedRules[appID]
+	if rule.AssetExcludePattern != "" {
+		if matched, _ := regexp.MatchString(rule.AssetExcludePattern, asset); matched {
+			return false
+		}
+	}
 	return !ok || ((rule.AssetPrefix == "" || strings.HasPrefix(asset, rule.AssetPrefix)) && (rule.AssetExclude == "" || !strings.Contains(asset, rule.AssetExclude)))
 }
 
@@ -72,6 +77,11 @@ func MatchesAsset(appID, asset string) bool {
 type Issue struct{ Reason, Detail string }
 
 func (e *Issue) Error() string { return e.Detail }
+
+// HasAssetSelector makes reviewed patterns authoritative for that platform.
+func HasAssetSelector(appID, platform string) bool {
+	return approvedRules[appID].AssetPlatforms[platform] != ""
+}
 
 // AssetPlatform resolves only compiled, reviewed filename conventions. It never
 // inherits the host architecture; acquisition must still inspect the ELF bytes.

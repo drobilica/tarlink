@@ -1237,11 +1237,14 @@ func validateRelease(m Release) error {
 		return err
 	}
 	switch m.Archive {
-	case "tar.gz", "tar.xz", "zip", "appimage":
+	case "tar.gz", "tar.xz", "tar.bz2", "tar.zst", "zip", "elf", "appimage":
 	default:
 		return fmt.Errorf("unsupported archive format %q", m.Archive)
 	}
 	if !m.NestedArchive.IsZero() {
+		if m.Archive == "elf" {
+			return errors.New("standalone ELF cannot contain nested archives")
+		}
 		if m.Archive == "appimage" {
 			return errors.New("AppImage releases cannot contain nested archives")
 		}
@@ -1272,6 +1275,9 @@ func validateApplicationRelease(m Manifest, release Release) error {
 		seenNames[executable.Name] = true
 		if err := ValidateRelativePath(executable.Path); err != nil {
 			return fmt.Errorf("invalid executable path for %q: %w", executable.Name, err)
+		}
+		if release.Archive == "elf" && (executable.Path != "elf" || len(m.Application.Executables) != 1 || m.Desktop.Icon.Path != "") {
+			return errors.New("standalone ELF requires one executable at elf and no bundled icon")
 		}
 		if release.Archive == "appimage" && executable.Path != "appimage" {
 			return fmt.Errorf("AppImage executable %q must target appimage", executable.Name)

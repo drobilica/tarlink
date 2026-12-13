@@ -219,7 +219,7 @@ func AnalyzeRelease(release Release, inspections map[int64]Inspection) ReleaseAn
 			a.Inspection = &copy
 			a.Format = in.ArtifactType
 			a.Blockers = append(a.Blockers, in.Blockers...)
-			if derived := platformFromInspection(in); derived != "" {
+			if derived := InspectedPlatform(in); derived != "" {
 				if platform != "" && platform != derived {
 					a.Blockers = append(a.Blockers, "UNSUPPORTED_ARCH")
 				}
@@ -279,7 +279,8 @@ func AnalyzeRelease(release Release, inspections map[int64]Inspection) ReleaseAn
 	return r
 }
 
-func platformFromInspection(in Inspection) string {
+// InspectedPlatform reports a supported architecture from inspected executable files.
+func InspectedPlatform(in Inspection) string {
 	if in.Dependencies == nil {
 		return ""
 	}
@@ -315,6 +316,12 @@ func artifactFormat(name string) string {
 		return "appimage"
 	case strings.HasSuffix(name, ".tar.gz"):
 		return "tar.gz"
+	case strings.HasSuffix(name, ".tar.bz2"):
+		return "tar.bz2"
+	case strings.HasSuffix(name, ".tar.zst"):
+		return "tar.zst"
+	case strings.HasSuffix(name, ".elf"):
+		return "elf"
 	case strings.HasSuffix(name, ".tar.xz"):
 		return "tar.xz"
 	case strings.HasSuffix(name, ".zip"):

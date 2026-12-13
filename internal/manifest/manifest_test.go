@@ -580,3 +580,18 @@ func TestReleaseExecutableOverrideFingerprint(t *testing.T) {
 		t.Fatalf("retained release fingerprint changed with the shared executable: %q != %q", before, after)
 	}
 }
+
+func TestAdditionalPortableFormats(t *testing.T) {
+	for _, format := range []string{"tar.bz2", "tar.zst", "elf"} {
+		data := strings.Replace(validManifest, "archive: tar.gz", "archive: "+format, 1)
+		if format == "elf" {
+			if _, err := ParseBytes([]byte(data)); err == nil {
+				t.Fatal("accepted arbitrary standalone executable path")
+			}
+			data = strings.ReplaceAll(strings.ReplaceAll(data, "linux-amd64/helm", "elf"), "linux-arm64/helm", "elf")
+		}
+		for _, platform := range []string{"linux-amd64", "linux-arm64"} {
+			parsePackage(t, data, platform)
+		}
+	}
+}

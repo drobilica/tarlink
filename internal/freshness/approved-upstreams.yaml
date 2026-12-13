@@ -12,6 +12,11 @@
   asset-prefix: ArmadilloRacing-
 - app: banjo-recompiled
   repository: BanjoRecomp/BanjoRecomp
+- app: bat
+  repository: sharkdp/bat
+  asset-platforms:
+    linux-amd64: ^bat-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^bat-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: battleship
   repository: JRickey/BattleShip
 - app: besprited
@@ -24,6 +29,11 @@
   repository: RevoSucks/BM64Recomp
 - app: bomberman-hero-recompiled
   repository: RevoSucks/BMHeroRecomp
+- app: bottom
+  repository: clementtsang/bottom
+  asset-platforms:
+    linux-amd64: ^bottom_x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^bottom_aarch64-unknown-linux-musl\.tar\.gz$
 - app: celpix
   repository: YoriKv/celpix
 - app: chaotix-recompiled
@@ -31,6 +41,8 @@
 - app: clownmaped
   repository: Clownacy/ClownMapEd
 - app: conker-recompiled
+  asset-platforms:
+    linux-amd64: '^ConkerRecompiled-V[0-9.]+-Linux\.tar\.gz$'
   repository: sciaschi/CBFD-Recompiled
   version-prefix: V
 - app: cyber-commando
@@ -39,23 +51,53 @@
 - app: cyber-sled
   repository: spacestate1/namco22-decompile
   asset-prefix: CyberSled-
+- app: delta
+  repository: dandavison/delta
+  asset-platforms:
+    linux-amd64: ^delta-[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^delta-[0-9]+([.][0-9]+)*-aarch64-unknown-linux-gnu\.tar\.gz$
 - app: devilutionx
   repository: diasurgical/DevilutionX
 - app: diddy-kong-racing-recompiled
   repository: ThatGuyMcd/DKR-R
   version-prefix: Version
   asset-exclude: -SteamDeck-
+- app: difftastic
+  repository: wilfred/difftastic
+  asset-platforms:
+    linux-amd64: ^difft-[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^difft-[0-9]+([.][0-9]+)*-aarch64-unknown-linux-gnu\.tar\.gz$
 - app: dinosaur-planet-recompiled
   repository: DinosaurPlanetRecomp/dino-recomp
 - app: dirt-dash
   repository: spacestate1/namco22-decompile
   asset-prefix: DirtDash-
+- app: diskus
+  repository: sharkdp/diskus
+  asset-platforms:
+    linux-amd64: ^diskus-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^diskus-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-gnu\.tar\.gz$
 - app: donkey-kong-64-recompiled
   repository: Rainchus/Donkey-Kong-64-Recompiled
 - app: dosbox-staging
   repository: dosbox-staging/dosbox-staging
+- app: dua
+  repository: byron/dua-cli
+  asset-platforms:
+    linux-amd64: ^dua-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^dua-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
+- app: duf
+  repository: muesli/duf
+  asset-platforms:
+    linux-amd64: ^duf_[0-9]+([.][0-9]+)*_linux_x86_64\.tar\.gz$
+    linux-arm64: ^duf_[0-9]+([.][0-9]+)*_linux_arm64\.tar\.gz$
 - app: dusklight
   repository: TwilitRealm/dusklight
+- app: dust
+  repository: bootandy/dust
+  asset-platforms:
+    linux-amd64: ^dust-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^dust-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: earthbound-native
   repository: seanstaggsQU/EarthboundNativePublic
 - app: f1-race
@@ -64,29 +106,80 @@
   repository: alexbatalov/fallout2-ce
 - app: fallout-community-edition
   repository: alexbatalov/fallout1-ce
+- app: fd
+  repository: sharkdp/fd
+  asset-platforms:
+    linux-amd64: ^fd-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^fd-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: flare
   repository: flareteam/flare-game
 - app: furnace
   repository: tildearrow/furnace
 - app: fzero-snes-recompiled
   repository: RetroPortingToolKit/FZeroSNESRecomp
+- app: fzf
+  repository: junegunn/fzf
+  asset-platforms:
+    linux-amd64: ^fzf-[0-9]+([.][0-9]+)*-linux_amd64\.tar\.gz$
+    linux-arm64: ^fzf-[0-9]+([.][0-9]+)*-linux_arm64\.tar\.gz$
 - app: gen1recomp
   repository: bryanthaboi/gen1recomp
+- app: gh
+  repository: cli/cli
+  asset-platforms:
+    linux-amd64: ^gh_[0-9]+([.][0-9]+)*_linux_amd64\.tar\.gz$
+    linux-arm64: ^gh_[0-9]+([.][0-9]+)*_linux_arm64\.tar\.gz$
+- app: glow
+  repository: charmbracelet/glow
+  asset-platforms:
+    linux-amd64: ^glow_[0-9]+([.][0-9]+)*_Linux_x86_64\.tar\.gz$
+    linux-arm64: ^glow_[0-9]+([.][0-9]+)*_Linux_arm64\.tar\.gz$
 - app: godot
+  asset-exclude-pattern: '^.*(_mono_|[.]debugsymbols[.]).*$'
   repository: godotengine/godot-builds
   version-suffix: -stable
 - app: goemon64-recomp
   repository: klorfmorf/Goemon64Recomp
+- app: gum
+  repository: charmbracelet/gum
+  asset-platforms:
+    linux-amd64: ^gum_[0-9]+([.][0-9]+)*_Linux_x86_64\.tar\.gz$
+    linux-arm64: ^gum_[0-9]+([.][0-9]+)*_Linux_arm64\.tar\.gz$
 - app: harvest-moon-64-recompiled
   repository: HarvestMoon64Recomp/HarvestMoon64Recomp
+- app: helix
+  repository: helix-editor/helix
+  asset-platforms:
+    linux-amd64: ^helix-[0-9]+([.][0-9]+)*-x86_64-linux\.tar\.xz$
+    linux-arm64: ^helix-[0-9]+([.][0-9]+)*-aarch64-linux\.tar\.xz$
 - app: heroic-games-launcher
   repository: Heroic-Games-Launcher/HeroicGamesLauncher
+- app: hexyl
+  repository: sharkdp/hexyl
+  asset-platforms:
+    linux-amd64: ^hexyl-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^hexyl-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-gnu\.tar\.gz$
 - app: hybrid-heaven-recompiled
   repository: ogdanimal/HybridHeaven-Recomp
+- app: hyperfine
+  repository: sharkdp/hyperfine
+  asset-platforms:
+    linux-amd64: ^hyperfine-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^hyperfine-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: jgenesis
   repository: jsgroth/jgenesis
+- app: just
+  repository: casey/just
+  asset-platforms:
+    linux-amd64: ^just-[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^just-[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: k9s
   repository: derailed/k9s
+- app: lazygit
+  repository: jesseduffield/lazygit
+  asset-platforms:
+    linux-amd64: ^lazygit_[0-9]+([.][0-9]+)*_linux_x86_64\.tar\.gz$
+    linux-arm64: ^lazygit_[0-9]+([.][0-9]+)*_linux_arm64\.tar\.gz$
 - app: lost-odyssey-recomp
   repository: freefrank/LostOdysseyRecomp
 - app: ludusavi
@@ -102,18 +195,31 @@
 - app: mega-man-x-snes-recomp
   repository: mstan/MegaManXSNESRecomp
 - app: mega-man-x5-recomp
+  asset-exclude: -playtest-
   repository: mstan/MegaManX5Recomp
 - app: melonds
   repository: melonDS-emu/melonDS
 - app: mother3-recompiled
   repository: josiahg2502-glitch/Mother3Recomp
+- app: neovim
+  repository: neovim/neovim
+  asset-platforms:
+    linux-amd64: ^nvim-linux-x86_64\.tar\.gz$
+    linux-arm64: ^nvim-linux-arm64\.tar\.gz$
 - app: nexen
   repository: TheAnsarya/Nexen
 - app: nocturne-recomp
   repository: birabittoh/NocturneRecomp
+- app: numbat
+  repository: sharkdp/numbat
+  asset-platforms:
+    linux-amd64: ^numbat-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^numbat-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: ogre-battle-64-recompiled
   repository: lfarroco/ogre-battle-64-recomp
 - app: openggf
+  asset-platforms:
+    linux-amd64: '^OpenGGF-linux\.tar\.gz$'
   repository: OpenGGF/OpenGGF
 - app: openjazz
   repository: AlisterT/openjazz
@@ -132,14 +238,26 @@
   repository: OpenTTD/OpenTTD
 - app: paperboat
   repository: HarbourMasters/PaperBoat
+- app: pastel
+  repository: sharkdp/pastel
+  asset-platforms:
+    linux-amd64: ^pastel-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^pastel-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-gnu\.tar\.gz$
 - app: pcsx2
   repository: PCSX2/pcsx2
 - app: pixelorama
+  asset-platforms:
+    linux-amd64: '^Pixelorama-Linux-64bit\.tar\.gz$'
   repository: Orama-Interactive/Pixelorama
 - app: ppsspp
   repository: hrydgard/ppsspp
 - app: prism-launcher
   repository: PrismLauncher/PrismLauncher
+- app: procs
+  repository: dalance/procs
+  asset-platforms:
+    linux-amd64: ^procs-v[0-9]+([.][0-9]+)*-x86_64-linux\.zip$
+    linux-arm64: ^procs-v[0-9]+([.][0-9]+)*-aarch64-linux\.zip$
 - app: project8-recomp
   repository: theokyr/Project8Recomp
 - app: prop-cycle
@@ -165,13 +283,30 @@
   asset-prefix: RaveRacer-
 - app: reblue
   repository: zolaware/reblue
+- app: ruff
+  repository: astral-sh/ruff
+  asset-platforms:
+    linux-amd64: ^ruff-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^ruff-aarch64-unknown-linux-musl\.tar\.gz$
 - app: ruffle
   repository: ruffle-rs/ruffle
+- app: sd
+  repository: chmln/sd
+  asset-platforms:
+    linux-amd64: ^sd-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^sd-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: sega2asm
   repository: hansbonini/sega2asm
 - app: shantae-recompiled
   repository: vibecodekun/shantaerecomp
+- app: shellcheck
+  repository: koalaman/shellcheck
+  asset-platforms:
+    linux-amd64: ^shellcheck-v[0-9]+([.][0-9]+)*\.linux\.x86_64\.tar\.gz$
+    linux-arm64: ^shellcheck-v[0-9]+([.][0-9]+)*\.linux\.aarch64\.tar\.gz$
 - app: shipwright
+  asset-platforms:
+    linux-amd64: '^SoH-[A-Za-z]+-[A-Za-z]+\.appimage$'
   repository: HarbourMasters/Shipwright
 - app: snowboard-kids-2-recompiled
   repository: cdlewis/snowboardkids2-recomp
@@ -211,6 +346,11 @@
 - app: time-crisis-2
   repository: spacestate1/namco22-decompile
   asset-prefix: TimeCrisis2-
+- app: tlrc
+  repository: tldr-pages/tlrc
+  asset-platforms:
+    linux-amd64: ^tlrc-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^tlrc-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: tokyo-wars
   repository: spacestate1/namco22-decompile
   asset-prefix: TokyoWars-
@@ -221,14 +361,36 @@
 - app: trenchbroom
   repository: TrenchBroom/TrenchBroom
 - app: trx
+  asset-platforms:
+    linux-amd64: '^TRX-[0-9.]+-Linux\.zip$'
   repository: LostArtefacts/TRX
   version-prefix: trx-
+- app: vivid
+  repository: sharkdp/vivid
+  asset-platforms:
+    linux-amd64: ^vivid-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^vivid-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-gnu\.tar\.gz$
 - app: xemu
   repository: xemu-project/xemu
   asset-exclude: -dbg-
+- app: xh
+  repository: ducaale/xh
+  asset-platforms:
+    linux-amd64: ^xh-v[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^xh-v[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$
 - app: xrevive
   repository: Teraflopping/xrevive
 - app: yu-gi-oh-forbidden-memories-recompiled
   repository: Unchiga/Yu-Gi-Oh-Forbidden-Memories-Recompiled
 - app: zelda64-recompiled
   repository: Zelda64Recomp/Zelda64Recomp
+- app: zellij
+  repository: zellij-org/zellij
+  asset-platforms:
+    linux-amd64: ^zellij-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^zellij-aarch64-unknown-linux-musl\.tar\.gz$
+- app: zoxide
+  repository: ajeetdsouza/zoxide
+  asset-platforms:
+    linux-amd64: ^zoxide-[0-9]+([.][0-9]+)*-x86_64-unknown-linux-musl\.tar\.gz$
+    linux-arm64: ^zoxide-[0-9]+([.][0-9]+)*-aarch64-unknown-linux-musl\.tar\.gz$

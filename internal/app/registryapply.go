@@ -39,6 +39,8 @@ type RegistryApplyReport struct {
 	Summary       RegistryApplySummary  `json:"summary"`
 }
 type RegistryApplyResult struct {
+	Health     string              `json:"health"`
+	HTTPStatus int                 `json:"http_status,omitempty"`
 	App        string              `json:"app"`
 	Status     string              `json:"status"`
 	Detail     string              `json:"detail,omitempty"`
@@ -49,18 +51,25 @@ type RegistryApplyResult struct {
 }
 
 type RegistryApplySummary struct {
-	Total       int `json:"total"`
-	Updated     int `json:"updated"`
-	WouldUpdate int `json:"would_update"`
-	Unchanged   int `json:"unchanged"`
-	Skipped     int `json:"skipped"`
-	Errors      int `json:"errors"`
+	Health      map[string]int `json:"health"`
+	Total       int            `json:"total"`
+	Updated     int            `json:"updated"`
+	WouldUpdate int            `json:"would_update"`
+	Unchanged   int            `json:"unchanged"`
+	Skipped     int            `json:"skipped"`
+	Errors      int            `json:"errors"`
 }
 
 func (m *Maintainer) ApplyRegistryUpdates(ctx context.Context, options RegistryApplyOptions) (report RegistryApplyReport, applyErr error) {
 	report = RegistryApplyReport{SchemaVersion: 1, DryRun: options.DryRun, Results: []RegistryApplyResult{}}
 	defer func() {
 		report.Summary.Total = len(report.Results)
+		report.Summary.Health = map[string]int{}
+		for i, r := range report.Results {
+			h := upstreamHealth(r)
+			report.Results[i].Health = h
+			report.Summary.Health[h]++
+		}
 		for _, result := range report.Results {
 			switch result.Status {
 			case "updated":
@@ -190,6 +199,10 @@ func (m *Maintainer) ApplyRegistryUpdates(ctx context.Context, options RegistryA
 		}
 		if err != nil {
 			result.Status, result.Reason, result.Detail = "error", "apply_failed", err.Error()
+			var apiErr *research.APIError
+			if errors.As(err, &apiErr) {
+				result.HTTPStatus = apiErr.Status
+			}
 			var issue *freshness.Issue
 			if errors.As(err, &issue) {
 				result.Reason, result.Detail = issue.Reason, issue.Detail
@@ -395,11 +408,25 @@ func prepareRegistryUpdate(ctx context.Context, client *research.Client, reposit
 			}
 			for _, executable := range application.Executables {
 				if !(format == "appimage" && executable.Path == "appimage") && !contains(inspection.Executables, executable.Path) {
+					// Godot's executable is named after the exact reviewed ZIP.
+					if document.ID == "godot" && format == "zip" && document.Application.Executable != nil && executable.Name == "godot" && strings.HasPrefix(asset.Name, "Godot_v"+latest.Tag+"_linux.") {
+						path := strings.TrimSuffix(asset.Name, ".zip")
+						if contains(inspection.Executables, path) {
+							if addition.Executable == source.Executable {
+								def := *document.Application.Executable
+								def.Path = ""
+								def.Paths = make(map[string]string)
+								addition.Executable = &def
+							}
+							addition.Executable.Paths[platform] = path
+							continue
+						}
+					}
 					return nil, nil, fmt.Errorf("executable %q changed; manual review required", executable.Path)
 				}
 			}
 			if current.Desktop.Icon.Path != "" && !contains(inspection.Icons, current.Desktop.Icon.Path) {
-				return nil, nil, errors.New("desktop icon changed; manual review required")
+				return nil, nil, &freshness.Issue{Reason: "desktop_icon_changed", Detail: "desktop icon changed; manual review required"}
 			}
 			digest := inspection.ComputedDigests[document.Release.Verification.Algorithm]
 			if digest == "" {
@@ -462,7 +489,7 @@ func prepareRegistryUpdate(ctx context.Context, client *research.Client, reposit
 
 func registryAssetFormat(name string) string {
 	name = strings.ToLower(name)
-	for _, suffix := range []struct{ suffix, format string }{{".appimage", "appimage"}, {".tar.gz", "tar.gz"}, {".tgz", "tar.gz"}, {".tar.xz", "tar.xz"}, {".zip", "zip"}} {
+	for _, suffix := range []struct{ suffix, format string }{{".appimage", "appimage"}, {".tar.gz", "tar.gz"}, {".tgz", "tar.gz"}, {".tar.xz", "tar.xz"}, {".tar.bz2", "tar.bz2"}, {".tar.zst", "tar.zst"}, {".elf", "elf"}, {".zip", "zip"}} {
 		if strings.HasSuffix(name, suffix.suffix) {
 			return suffix.format
 		}

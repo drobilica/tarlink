@@ -285,6 +285,12 @@ func researchFormat(name string) archive.Format {
 	switch {
 	case strings.HasSuffix(lower, ".tar.gz"):
 		return archive.FormatTarGz
+	case strings.HasSuffix(lower, ".tar.bz2"):
+		return archive.FormatTarBZ2
+	case strings.HasSuffix(lower, ".tar.zst"):
+		return archive.FormatTarZST
+	case strings.HasSuffix(lower, ".elf"):
+		return "elf"
 	case strings.HasSuffix(lower, ".tar.xz"):
 		return archive.FormatTarXZ
 	case strings.HasSuffix(lower, ".zip"):

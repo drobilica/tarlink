@@ -19,14 +19,15 @@ var (
 )
 
 type approvedUpstream struct {
-	App             string            `yaml:"app"`
-	Repository      string            `yaml:"repository"`
-	VersionPrefix   string            `yaml:"version-prefix"`
-	VersionSuffix   string            `yaml:"version-suffix"`
-	AssetPrefix     string            `yaml:"asset-prefix"`
-	AssetExclude    string            `yaml:"asset-exclude"`
-	AssetPlatforms  map[string]string `yaml:"asset-platforms"`
-	ReleasePageSize int               `yaml:"release-page-size"`
+	App                 string            `yaml:"app"`
+	Repository          string            `yaml:"repository"`
+	VersionPrefix       string            `yaml:"version-prefix"`
+	VersionSuffix       string            `yaml:"version-suffix"`
+	AssetExcludePattern string            `yaml:"asset-exclude-pattern"`
+	AssetPrefix         string            `yaml:"asset-prefix"`
+	AssetExclude        string            `yaml:"asset-exclude"`
+	AssetPlatforms      map[string]string `yaml:"asset-platforms"`
+	ReleasePageSize     int               `yaml:"release-page-size"`
 }
 
 // LoadRules validates the compiled provider, version and asset rules.
@@ -65,6 +66,11 @@ func LoadRules(data []byte) (map[string]approvedUpstream, error) {
 		}
 		if entry.ReleasePageSize < 0 || entry.ReleasePageSize > 50 {
 			return nil, fmt.Errorf("invalid release page size for %q", entry.App)
+		}
+		if pattern := entry.AssetExcludePattern; pattern != "" {
+			if _, err := regexp.Compile(pattern); err != nil || len(pattern) > 200 || !strings.HasPrefix(pattern, "^") || !strings.HasSuffix(pattern, "$") {
+				return nil, fmt.Errorf("invalid asset exclusion pattern for %q", entry.App)
+			}
 		}
 		for platform, pattern := range entry.AssetPlatforms {
 			if platform != "linux-amd64" && platform != "linux-arm64" {
@@ -117,4 +123,25 @@ func ReleasePageSize(repository string) int {
 		}
 	}
 	return 50
+}
+
+// SuggestRule produces reviewable YAML only. It never registers a provider.
+func SuggestRule(id, repository, tag, asset, platform string) string {
+	if asset == "" || repository == "" {
+		return ""
+	}
+	pattern := regexp.QuoteMeta(asset)
+	version := strings.TrimPrefix(tag, "v")
+	if numericVersionPattern.MatchString(version) && strings.Count(asset, version) == 1 {
+		pattern = strings.Replace(pattern, regexp.QuoteMeta(version), `[0-9]+([.][0-9]+)*`, 1)
+	}
+	rule := []map[string]any{{"app": id, "repository": repository, "asset-platforms": map[string]string{platform: "^" + pattern + "$"}}}
+	data, err := yaml.Marshal(rule)
+	if err != nil {
+		return ""
+	}
+	if _, err := LoadRules(data); err != nil {
+		return ""
+	}
+	return string(data)
 }

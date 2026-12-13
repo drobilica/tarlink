@@ -175,7 +175,7 @@ func (s State) validateResolution() error {
 	if s.Previous != "" && !validArtifact(s.PreviousArtifact) {
 		return fmt.Errorf("%w: previous artifact is invalid", ErrCorrupt)
 	}
-	if s.Artifact != "tar.gz" && s.Artifact != "tar.xz" && s.Artifact != "zip" && s.Artifact != "appimage" {
+	if !validArtifact(s.Artifact) {
 		return fmt.Errorf("%w: unsupported artifact kind", ErrCorrupt)
 	}
 	return nil
@@ -311,7 +311,7 @@ func (s State) validatePreviousIcon() error {
 func (e ExecutableIntegration) WantsBinLink() bool { return e.CreateBinLink == nil || *e.CreateBinLink }
 
 func validArtifact(value string) bool {
-	return value == "tar.gz" || value == "tar.xz" || value == "zip" || value == "appimage"
+	return value == "elf" || value == "tar.bz2" || value == "tar.zst" || value == "tar.gz" || value == "tar.xz" || value == "zip" || value == "appimage"
 }
 
 func validateFingerprint(value string) error {

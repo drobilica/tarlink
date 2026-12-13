@@ -8,6 +8,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/bzip2"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/klauspost/compress/zstd"
 	"github.com/ulikunitz/xz"
 )
 
@@ -29,9 +31,11 @@ import (
 type Format string
 
 const (
-	FormatTarGz Format = "tar.gz"
-	FormatTarXZ Format = "tar.xz"
-	FormatZip   Format = "zip"
+	FormatTarGz  Format = "tar.gz"
+	FormatTarBZ2 Format = "tar.bz2"
+	FormatTarZST Format = "tar.zst"
+	FormatTarXZ  Format = "tar.xz"
+	FormatZip    Format = "zip"
 )
 
 // Limits bounds the amount of work an archive can cause. Zero fields use the
@@ -310,7 +314,7 @@ const (
 func extract(ctx context.Context, source io.Reader, destination string, declared Format, budget *budget, progress Progress) error {
 	limits := budget.limits
 	source = &boundedArchiveReader{source: source, remaining: limits.MaxArchiveBytes, budget: budget}
-	if declared != FormatTarGz && declared != FormatTarXZ && declared != FormatZip {
+	if declared != FormatTarGz && declared != FormatTarXZ && declared != FormatTarBZ2 && declared != FormatTarZST && declared != FormatZip {
 		return fmt.Errorf("archive: %w: %q", ErrInvalidFormat, declared)
 	}
 	root, err := filepathAbsClean(destination)
@@ -349,6 +353,15 @@ func extract(ctx context.Context, source io.Reader, destination string, declared
 	switch declared {
 	case FormatTarGz:
 		err = x.extractTarGz(stream)
+	case FormatTarBZ2:
+		err = x.extractTar(bzip2.NewReader(stream))
+	case FormatTarZST:
+		var decoder *zstd.Decoder
+		decoder, err = zstd.NewReader(stream, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(128<<20))
+		if err == nil {
+			defer decoder.Close()
+			err = x.extractTar(decoder)
+		}
 	case FormatTarXZ:
 		err = x.extractTarXZ(stream)
 	case FormatZip:
@@ -425,6 +438,12 @@ func filepathAbsClean(p string) (string, error) {
 }
 
 func detect(p []byte) Format {
+	if bytes.HasPrefix(p, []byte("BZh")) {
+		return FormatTarBZ2
+	}
+	if bytes.HasPrefix(p, []byte{0x28, 0xb5, 0x2f, 0xfd}) {
+		return FormatTarZST
+	}
 	if len(p) >= 2 && p[0] == 0x1f && p[1] == 0x8b {
 		return FormatTarGz
 	}

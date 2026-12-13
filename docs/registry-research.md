@@ -277,3 +277,20 @@ tarlink registry icons . --fix
 It does not execute application binaries or widen the manifest icon contract.
 Automatic application version updates, scheduled manifest mutation, and
 registry-update bots remain outside this design.
+
+## Update rules and scan health
+
+A ready GitHub candidate from `registry add --non-interactive --json` can
+include `suggested_upstream_yaml`. Review the repository, filename pattern
+and platform against the official release. Combine reviewed platform patterns
+under one app in `internal/freshness/approved-upstreams.yaml`. Suggestions
+never authorize new sources or write rules. A platform selector restricts that
+platform to the matching filename convention. An anchored
+`asset-exclude-pattern` removes unwanted variants before selection. Ambiguous
+matches still require review. Inspection checks the selected bytes.
+
+Run `tarlink registry update --apply --registry . --dry-run --json` to review
+`results[].health` and `summary.health`. Values are `ok`, `unchecked`,
+`disabled`, `blocked` (HTTP 451), `review` (asset or icon decision) and
+`failed`. A release scan does not probe every pinned URL. Keep reports for
+comparison across runs. Failed updates still return a nonzero exit status.

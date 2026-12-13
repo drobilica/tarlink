@@ -320,3 +320,14 @@ Before declaring 1.0, exercise a clean install and upgrade on both supported
 architectures, check lock replay and the installed JSON consumer, and test
 failed writes, concurrent mutations and interrupted activation. Record any
 unresolved compatibility changes before committing to the baseline.
+
+### Opt-in application data
+
+`tarlink run --app-data devilutionx` resolves the installed program first,
+then creates a persistent directory at
+`$XDG_DATA_HOME/tarlink-user-data/devilutionx` (default
+`~/.local/share/tarlink-user-data/devilutionx`). The built-in profile passes
+that path as a single argument to `--data-dir`. It accepts no extra options,
+custom paths or manifest arguments. Place your own game data there. The
+directory survives rollback and uninstall. Ordinary launches are unchanged.
+TarLink neither supplies nor searches for game files.
