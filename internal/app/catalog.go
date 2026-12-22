@@ -55,7 +55,7 @@ func (core *Core) syncRegistryAt(ctx context.Context, sink ProgressSink) (time.T
 	return core.syncer.SyncWithCheckedAt(ctx)
 }
 
-func (core *Core) catalog(ctx context.Context, sink ProgressSink) (*registry.Catalog, error) {
+func (core *Core) catalog(ctx context.Context, sink ProgressSink, requested ...Selector) (*registry.Catalog, error) {
 	cacheRoot := filepath.Join(core.layout.Cache, "registry")
 	cached, cacheErr := registry.Open(cacheRoot)
 	if core.offline() {
@@ -75,7 +75,18 @@ func (core *Core) catalog(ctx context.Context, sink ProgressSink) (*registry.Cat
 	if maxAge <= 0 {
 		maxAge = registry.DefaultMaxAge
 	}
-	if cacheErr == nil && !cached.Stale(now(), maxAge) {
+	// A recently checked catalog may predate a newly published application.
+	// Only fall back to cached data if it covers every requested ID.
+	usable := cacheErr == nil
+	if usable {
+		for _, selector := range requested {
+			if _, ok := cached.Variants[selector.App]; !ok {
+				usable = false
+				break
+			}
+		}
+	}
+	if usable && !cached.Stale(now(), maxAge) {
 		return cached, nil
 	}
 	var syncErr error
@@ -91,7 +102,7 @@ func (core *Core) catalog(ctx context.Context, sink ProgressSink) (*registry.Cat
 				return nil, err
 			}
 		}
-		if cacheErr == nil {
+		if usable {
 			return cached, nil
 		}
 		return nil, classify("refresh registry", syncErr)
@@ -113,7 +124,7 @@ func (core *Core) resolveSelector(ctx context.Context, value string, sink Progre
 	if err != nil {
 		return Selector{}, nil, nil, &Error{Code: CodeInvalidArguments, Op: "resolve application", Err: err}
 	}
-	catalog, err := core.catalog(ctx, sink)
+	catalog, err := core.catalog(ctx, sink, selector)
 	if err != nil {
 		return selector, nil, nil, err
 	}

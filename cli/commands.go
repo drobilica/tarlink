@@ -70,7 +70,7 @@ const registryHelp = `Registry maintenance commands:
   tarlink registry validate <path>
   tarlink registry check <path> [--app <id> | --old-root <path> | --all-artifacts]
   tarlink registry freshness <app> [--json]
-  tarlink registry update [-n <count>] [--json] | tarlink registry update --apply --registry <path> [--exclude-app <id>] [--dry-run] [--json]
+  tarlink registry update [--upstream [--app <id>] [-n <count>]] [--json] | tarlink registry update --apply --registry <path> [--exclude-app <id>] [--dry-run] [--json]
   tarlink registry inspect <owner/repo | release-asset-url | https-artifact-url | manifest.yaml | directory> [--json] [--refresh]
   tarlink registry add <owner/repo | release-asset-url> [--non-interactive] [--json] [--dry-run] [--output <path> | --registry <path>] [--executable <path>] [--icon <path> | --no-icon]
   tarlink registry enable <app> --registry <path> [--dry-run] [--json]
@@ -301,19 +301,29 @@ func (r Runner) versionCommand() *cobra.Command {
 func (r Runner) refreshCommand(progress *progressRenderer) *cobra.Command {
 	usage := "usage: tarlink refresh"
 	command := &cobra.Command{Use: "refresh", Short: "Refresh the application catalog", Args: noArgs(usage), RunE: func(command *cobra.Command, _ []string) error {
-		service, err := r.requireService()
-		if err != nil {
-			return err
-		}
-		checkedAt, err := service.SyncRegistry(command.Context(), progress.report)
-		if err != nil {
-			return err
-		}
-		_, err = fmt.Fprintf(r.Stdout, "Application catalog refreshed. Checked at %s.\n", checkedAt.UTC().Format(time.RFC3339))
-		return err
+		return r.refreshCatalog(command, progress, false)
 	}}
 	configureCommand(command, usage)
 	return command
+}
+
+func (r Runner) refreshCatalog(command *cobra.Command, progress *progressRenderer, jsonOutput bool) error {
+	service, err := r.requireService()
+	if err != nil {
+		return err
+	}
+	checkedAt, err := service.SyncRegistry(command.Context(), progress.report)
+	progress.finish()
+	if err != nil {
+		return err
+	}
+	if jsonOutput {
+		return writeJSON(r.Stdout, struct {
+			CheckedAt time.Time `json:"checked_at"`
+		}{checkedAt.UTC()})
+	}
+	_, err = fmt.Fprintf(r.Stdout, "Application catalog refreshed. Checked at %s.\n", checkedAt.UTC().Format(time.RFC3339))
+	return err
 }
 
 func (r Runner) searchCommand() *cobra.Command {

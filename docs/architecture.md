@@ -20,8 +20,8 @@ platforms. Executables use either shared or explicit per-platform paths.
 `registry check` deliberately uses the application runtime to exercise real
 install/uninstall in a temporary layout. `registry freshness` also uses that
 runtime to resolve the approved host-platform manifest.
-`registry update` uses the core's explicit official-registry refresh, then
-checks all declared application platforms and channels for advisory upstream
+`registry update` uses the same explicit official-registry refresh as `refresh`.
+With `--upstream`, it then checks all declared application platforms and channels for advisory upstream
 candidates newer than each current channel head, independent of the host
 platform. Discovery uses compiled reviewed
 repository/version/asset rules. Current artifact URLs only explain uncovered
@@ -72,7 +72,7 @@ versions have no inferred ordering or release-count bound. See
 [Filesystem layout](filesystem-layout.md#static-artifact-repositories) for the
 repository format, commands, output, and hosting contract.
 
-Normal registry-dependent commands bootstrap a missing official-registry cache automatically. Valid official-registry caches remain local-only for 24 hours according to their explicit checked-at metadata. A stale cache triggers a refresh attempt; a failed attempt may fall back only to the already validated cache without advancing checked-at. `refresh` always fetches and validates the current official registry, activates it before returning, and prints the successful UTC checked-at value. Local operations such as rollback and uninstall do not require networking. The CLI `list` and `installed --json` commands use local state. The CLI `list --available` and TUI reuse one validated catalog snapshot to enrich installed records. A catalog failure leaves the local TUI inventory accessible. Only application details expand release histories.
+Normal registry-dependent commands bootstrap a missing official-registry cache automatically. Valid official-registry caches normally remain local for 24 hours after their recorded check. If an application ID requested by `install` or `info` is missing, TarLink refreshes once even within that window. Batch installs resolve all IDs against one snapshot. A stale cache also triggers a refresh. If the refresh fails, TarLink may reuse a validated cache only when it contains every requested ID, without advancing checked-at. Offline installs use only the validated cache. `refresh` always fetches and validates the current official registry, activates it before returning, and prints the successful UTC checked-at value. Local operations such as rollback and uninstall do not require networking. The CLI `list` and `installed --json` commands use local state. The CLI `list --available` and TUI reuse one validated catalog snapshot to enrich installed records. A catalog failure leaves the local TUI inventory accessible. Only application details expand release histories.
 
 TarLink release discovery is separate from the application registry. A 24-hour
 XDG cache makes version checks advisory and non-blocking for normal operations.

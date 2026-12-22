@@ -611,3 +611,55 @@ func TestDisabledApplicationIsNotResolvable(t *testing.T) {
 		t.Fatalf("unexpected error code: %v", err)
 	}
 }
+
+func TestCatalogRefreshesOnceForMissingInstallIDs(t *testing.T) {
+	for _, mode := range []string{"path", "batch", "unknown", "failure", "offline"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := context.Background()
+			payload := registryRuntimeArchive(t, "0.9")
+			core, requests := registryRuntimeCore(t, func(r *http.Request) (*http.Response, error) {
+				if payload == nil {
+					return nil, errors.New("network unavailable")
+				}
+				return registryResponse(payload)(r)
+			})
+			if _, err := core.SyncRegistry(ctx, nil); err != nil {
+				t.Fatal(err)
+			}
+			payload = repositoryServiceArchive(t, map[string][]byte{"fixture": nil, "reg2": nil})
+			want := 2
+			switch mode {
+			case "path":
+				if _, err := core.CheckInstallPath("reg2"); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := core.CheckInstallPath("reg2"); err != nil {
+					t.Fatal(err)
+				}
+			case "batch":
+				targets, err := core.ResolveInstallBatch(ctx, []string{"fixture", "reg2"})
+				if err != nil || len(targets) != 2 || targets[0].Version != "1.0" {
+					t.Fatalf("targets=%v err=%v", targets, err)
+				}
+			case "unknown":
+				if _, err := core.Install(ctx, "missing", nil); CodeOf(err) != CodeNotFound {
+					t.Fatalf("err=%v", err)
+				}
+			case "failure":
+				payload = nil
+				if _, err := core.CheckInstallPath("reg2"); CodeOf(err) != CodeNetwork {
+					t.Fatalf("err=%v", err)
+				}
+			case "offline":
+				core.EnableOffline()
+				want = 1
+				if _, err := core.CheckInstallPath("reg2"); CodeOf(err) != CodeNotFound {
+					t.Fatalf("err=%v", err)
+				}
+			}
+			if *requests != want {
+				t.Fatalf("requests=%d want %d", *requests, want)
+			}
+		})
+	}
+}
