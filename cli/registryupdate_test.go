@@ -35,7 +35,7 @@ func TestRegistryUpdatePrintsHumanAndJSONReports(t *testing.T) {
 	for _, jsonOutput := range []bool{false, true} {
 		service := &registryUpdateService{report: report}
 		var out, errOut bytes.Buffer
-		args := []string{"registry", "update"}
+		args := []string{"registry", "update", "--upstream"}
 		if jsonOutput {
 			args = append(args, "--json")
 		}
@@ -58,7 +58,7 @@ func TestRegistryUpdatePreservesPartialReportAndFails(t *testing.T) {
 	for _, jsonOutput := range []bool{false, true} {
 		service := &registryUpdateService{report: app.RegistryUpdateReport{SchemaVersion: 1, Results: []app.RegistryUpdateResult{{App: "godot", Platform: "linux-amd64", Status: "error", Reason: "lookup_failed", Error: "API unavailable", Candidates: []freshness.Candidate{}}}}, err: errors.New("API unavailable")}
 		var out, errOut bytes.Buffer
-		args := []string{"registry", "update"}
+		args := []string{"registry", "update", "--upstream"}
 		if jsonOutput {
 			args = append(args, "--json")
 		}
@@ -75,10 +75,10 @@ func TestRegistryUpdatePreservesPartialReportAndFails(t *testing.T) {
 }
 
 func TestRegistryUpdateRejectsArgumentsAndOfflineBeforeScanning(t *testing.T) {
-	for _, args := range [][]string{{"registry", "update", "godot"}, {"registry", "update", "--unknown"}, {"registry", "update", "--offline"}, {"registry", "update", "-n", "0"}, {"registry", "update", "-n", "-1"}, {"registry", "update", "-n", "bad"}} {
+	for _, args := range [][]string{{"registry", "update", "--app", "godot"}, {"registry", "update", "-n", "5"}, {"registry", "update", "godot"}, {"registry", "update", "--unknown"}, {"registry", "update", "--offline"}, {"registry", "update", "-n", "0"}, {"registry", "update", "-n", "-1"}, {"registry", "update", "-n", "bad"}} {
 		service := &registryUpdateService{}
 		code := (Runner{Service: service, Stdout: io.Discard, Stderr: io.Discard}).Run(context.Background(), args)
-		if code != exitInvalidArguments || service.calls != 0 {
+		if code != exitInvalidArguments || service.synced || service.calls != 0 {
 			t.Fatalf("args=%v code=%d calls=%d", args, code, service.calls)
 		}
 	}
@@ -88,7 +88,7 @@ func TestRegistryUpdateRejectsArgumentsAndOfflineBeforeScanning(t *testing.T) {
 }
 
 func TestRegistryUpdatePassesLimitForTextAndJSON(t *testing.T) {
-	for _, args := range [][]string{{"registry", "update", "-n", "5"}, {"registry", "update", "--number", "5", "--json"}} {
+	for _, args := range [][]string{{"registry", "update", "--upstream", "-n", "5"}, {"registry", "update", "--upstream", "--number", "5", "--json"}} {
 		service := &registryUpdateService{}
 		code := (Runner{Service: service, Stdout: io.Discard, Stderr: io.Discard}).Run(context.Background(), args)
 		if code != 0 || service.calls != 1 || service.options.Limit != 5 {
@@ -131,7 +131,7 @@ func TestRegistryApplyCLI(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"registry", "update", "--apply"}, {"registry", "update", "--dry-run"}, {"registry", "update", "--registry", "/checkout"},
+		{"registry", "update", "--apply", "--registry", "/checkout", "--upstream"}, {"registry", "update", "--apply"}, {"registry", "update", "--dry-run"}, {"registry", "update", "--registry", "/checkout"},
 		{"registry", "update", "--apply", "--registry", "/checkout", "-n", "5"}, {"registry", "update", "--apply", "--registry", "/checkout", "--offline"},
 	} {
 		service := &registryApplyFake{}
@@ -152,7 +152,7 @@ func TestRegistryApplyCLIReturnsPartialFailure(t *testing.T) {
 
 func TestRegistryUpdateAppSelector(t *testing.T) {
 	scan := &registryUpdateService{}
-	code := (Runner{Service: scan, Stdout: io.Discard, Stderr: io.Discard}).Run(context.Background(), []string{"registry", "update", "--app", "godot"})
+	code := (Runner{Service: scan, Stdout: io.Discard, Stderr: io.Discard}).Run(context.Background(), []string{"registry", "update", "--upstream", "--app", "godot"})
 	if code != 0 || scan.options.App != "godot" {
 		t.Fatalf("%d %+v", code, scan.options)
 	}
@@ -161,5 +161,30 @@ func TestRegistryUpdateAppSelector(t *testing.T) {
 	code = (Runner{Registry: RegistryTools{Apply: apply}, Stdout: &out, Stderr: io.Discard}).Run(context.Background(), []string{"registry", "update", "--apply", "--registry", "/checkout", "--app", "godot"})
 	if code != 0 || apply.options.App != "godot" || !strings.Contains(out.String(), "Results:") {
 		t.Fatalf("%d %+v %s", code, apply.options, out.String())
+	}
+}
+
+func TestRegistryUpdateRefreshesWithoutDiscovery(t *testing.T) {
+	for _, jsonOutput := range []bool{false, true} {
+		service := &registryUpdateService{err: errors.New("unexpected upstream request")}
+		var out, stderr bytes.Buffer
+		args := []string{"registry", "update"}
+		if jsonOutput {
+			args = append(args, "--json")
+		}
+		code := (Runner{Service: service, Stdout: &out, Stderr: &stderr}).Run(context.Background(), args)
+		if code != 0 || !service.synced || service.calls != 0 || stderr.Len() != 0 {
+			t.Fatalf("code=%d synced=%t scans=%d stderr=%q", code, service.synced, service.calls, stderr.String())
+		}
+		if jsonOutput {
+			var result struct {
+				CheckedAt string `json:"checked_at"`
+			}
+			if err := json.Unmarshal(out.Bytes(), &result); err != nil || result.CheckedAt != "2026-08-27T12:34:56Z" {
+				t.Fatal(out.String())
+			}
+		} else if out.String() != "Application catalog refreshed. Checked at 2026-08-27T12:34:56Z.\n" {
+			t.Fatal(out.String())
+		}
 	}
 }

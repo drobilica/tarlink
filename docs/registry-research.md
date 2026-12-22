@@ -115,7 +115,7 @@ execute application binaries, or automatically accept a release.
 
 ## Agent registry changes
 
-Use `tarlink registry update` (optionally `-n 5` and `--json`) to refresh the
+Use `tarlink registry update --upstream` (optionally `-n 5` and `--json`) to refresh the
 official catalog and check all declared application platforms/channels for
 releases newer than their current registry heads. To prepare verified additions
 in a local checkout, use `tarlink registry update --apply --registry <path>`,

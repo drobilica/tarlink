@@ -1,12 +1,27 @@
 # Registry freshness discovery
 
-Check every application in the official registry with:
+To refresh and browse approved releases, run
 
 ```sh
 tarlink registry update
-tarlink registry update -n 5
-tarlink registry update -n 5 --json
-tarlink registry update --app xemu --json
+tarlink list --available
+tarlink info xemu --json
+```
+
+Like `tarlink refresh`, the update downloads and validates one official registry
+archive. The included YAML manifests list approved versions and platforms.
+The JSON from `info` lists versions for the host platform in `approved_releases`.
+This refresh makes no upstream release API calls and needs no token.
+`tarlink registry update --json` returns the UTC refresh time in `checked_at`.
+
+## Upstream discovery
+
+For registry maintenance, add `--upstream` to check for newer releases.
+
+```sh
+tarlink registry update --upstream
+tarlink registry update --upstream -n 5 --json
+tarlink registry update --upstream --app xemu --json
 ```
 
 This command first refreshes and validates the official registry, then checks
@@ -80,7 +95,7 @@ does not run `gh` or read its keyring; a maintainer signed in with the GitHub CL
 can pass that credential explicitly:
 
 ```sh
-GH_TOKEN=$(gh auth token) tarlink registry update
+GH_TOKEN=$(gh auth token) tarlink registry update --upstream
 ```
 
 The scan does not change registry manifests, Git state, or installed

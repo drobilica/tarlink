@@ -20,8 +20,8 @@ platforms. Executables use either shared or explicit per-platform paths.
 `registry check` deliberately uses the application runtime to exercise real
 install/uninstall in a temporary layout. `registry freshness` also uses that
 runtime to resolve the approved host-platform manifest.
-`registry update` uses the core's explicit official-registry refresh, then
-checks all declared application platforms and channels for advisory upstream
+`registry update` uses the same explicit official-registry refresh as `refresh`.
+With `--upstream`, it then checks all declared application platforms and channels for advisory upstream
 candidates newer than each current channel head, independent of the host
 platform. Discovery uses compiled reviewed
 repository/version/asset rules. Current artifact URLs only explain uncovered

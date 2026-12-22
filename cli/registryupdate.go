@@ -9,18 +9,18 @@ import (
 )
 
 func (r Runner) registryUpdateCommand() *cobra.Command {
-	usage := "usage: tarlink registry update [--app <id>] [-n <count>] [--json] | tarlink registry update --apply --registry <path> [--app <id>] [--exclude-app <id>] [--dry-run] [--json]"
+	usage := "usage: tarlink registry update [--upstream [--app <id>] [-n <count>]] [--json] | tarlink registry update --apply --registry <path> [--app <id>] [--exclude-app <id>] [--dry-run] [--json]"
 	var jsonOutput bool
 	var limit int
-	var apply, dryRun bool
+	var upstream, apply, dryRun bool
 	var root, appID string
 	var excludedApps []string
-	command := &cobra.Command{Use: "update", Short: "Check for newer upstream releases or apply local registry updates", Args: noArgs(usage), RunE: func(command *cobra.Command, _ []string) error {
+	command := &cobra.Command{Use: "update", Short: "Refresh the catalog, check upstream releases, or apply local registry updates", Args: noArgs(usage), RunE: func(command *cobra.Command, _ []string) error {
 		if (command.Flags().Changed("number") && limit <= 0) || (command.Flags().Changed("app") && appID == "") {
 			return invalidCommand(usage)
 		}
 		if apply {
-			if root == "" || command.Flags().Changed("number") {
+			if upstream || root == "" || command.Flags().Changed("number") {
 				return invalidCommand(usage)
 			}
 			if r.Registry.Apply == nil {
@@ -70,6 +70,14 @@ func (r Runner) registryUpdateCommand() *cobra.Command {
 		if dryRun || root != "" || len(excludedApps) > 0 {
 			return invalidCommand(usage)
 		}
+		progress := r.progress()
+		defer progress.finish()
+		if !upstream {
+			if appID != "" || limit != 0 {
+				return invalidCommand(usage)
+			}
+			return r.refreshCatalog(command, progress, jsonOutput)
+		}
 		service, err := r.requireService()
 		if err != nil {
 			return err
@@ -78,8 +86,6 @@ func (r Runner) registryUpdateCommand() *cobra.Command {
 		if !ok {
 			return errors.New("registry update is unavailable")
 		}
-		progress := r.progress()
-		defer progress.finish()
 		report, scanErr := updater.UpdateRegistry(command.Context(), app.RegistryUpdateOptions{Limit: limit, App: appID}, progress.report)
 		progress.finish()
 		if jsonOutput {
@@ -144,12 +150,13 @@ func (r Runner) registryUpdateCommand() *cobra.Command {
 		}
 		return scanErr
 	}}
-	command.Flags().StringVar(&appID, "app", "", "check or apply only this registry application")
+	command.Flags().BoolVar(&upstream, "upstream", false, "also scan upstream repositories for newer releases")
+	command.Flags().StringVar(&appID, "app", "", "limit --upstream or --apply to this application")
 	command.Flags().StringArrayVar(&excludedApps, "exclude-app", nil, "skip this application when applying updates (repeatable)")
 	command.Flags().BoolVar(&apply, "apply", false, "add the newest missing releases to an explicit local checkout")
 	command.Flags().BoolVar(&dryRun, "dry-run", false, "verify and preview local updates without editing manifests")
 	command.Flags().StringVar(&root, "registry", "", "local registry checkout for --apply")
-	command.Flags().IntVarP(&limit, "number", "n", 0, "show at most this many newest missing releases per app/platform (default 1)")
+	command.Flags().IntVarP(&limit, "number", "n", 0, "with --upstream, show at most this many newest missing releases per app/platform (default 1)")
 	command.Flags().BoolVar(&jsonOutput, "json", false, "write JSON")
 	configureCommand(command, usage)
 	return command
