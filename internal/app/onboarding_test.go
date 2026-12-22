@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/drobilica/tarlink/internal/manifest"
+	"github.com/drobilica/tarlink/internal/research"
 )
 
 const onboardingValidManifest = `schema: 5
@@ -217,5 +218,20 @@ func TestRegistrySelectionsResolveOnlyInspectedChoices(t *testing.T) {
 	result, err = completeDerivedRegistryCandidate(candidate, blocked, options)
 	if err != nil || result.Status != "needs-input" || !reflect.DeepEqual(result.Required, []RegistryRequiredInput{{Field: "artifact", Reason: "unsupported_arch"}}) {
 		t.Fatalf("mechanical blocker bypassed: %+v %v", result, err)
+	}
+}
+
+func TestRepositoryGameIconSelection(t *testing.T) {
+	score := func(path, ref string) int {
+		return repositoryIconPathScore(research.RepositoryFile{Repository: "reG2-project/reG2", Path: path, IconReference: ref})
+	}
+	best := score("port/resources/reg2_512.png", "")
+	if best <= score("port/resources/reg2_256.png", "") || best <= score("fastlane/metadata/android/en-US/images/icon.png", "") || best >= score("desktop.png", "desktop") {
+		t.Fatal("expected desktop metadata, then project 512px artwork, then smaller artwork or generic icon")
+	}
+	for _, path := range []string{"port/resources/map_512.png", "screenshots/reg2_512.png", "port/resources/reg2_512.png.exe"} {
+		if score(path, "") != 0 {
+			t.Errorf("unexpected icon %s", path)
+		}
 	}
 }
