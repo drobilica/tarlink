@@ -261,6 +261,9 @@ func (m *Maintainer) AddRegistry(ctx context.Context, options RegistryAddOptions
 			return RegistryAddResult{Status: "needs-input", Required: required}, nil
 		}
 		candidate, required := candidateFromResearch(result, canonicalReleaseAssetURL(repo, result.Release.Tag, result.Asset.Name))
+		if candidate.Repository != "" && !options.NoIcon {
+			required = selectRegistryIcon(ctx, m.onboardingClient(options.Refresh), &candidate, required)
+		}
 		return completeDerivedRegistryCandidate(candidate, required, options)
 	}
 	candidate, required, err := m.deriveRegistryCandidate(ctx, target, options.Refresh)
@@ -404,11 +407,16 @@ func CompleteRegistryCandidate(candidate RegistryCandidate, options RegistryAddO
 	return RegistryAddResult{Status: "ready", Candidate: candidate, Manifest: document, YAML: yamlBytes, SuggestedUpstream: freshness.SuggestRule(options.ID, candidate.Repository, candidate.Release, candidate.Asset, candidate.Platform)}, nil
 }
 
-func (m *Maintainer) deriveRegistryCandidate(ctx context.Context, target research.ReleaseAssetTarget, refresh bool) (RegistryCandidate, []RegistryRequiredInput, error) {
+func (m *Maintainer) onboardingClient(refresh bool) *research.Client {
 	client := &research.Client{CacheRoot: filepath.Join(m.layout.Cache, "registry-research"), Refresh: refresh}
 	if m.client != nil {
 		client.HTTP = m.client.HTTP
 	}
+	return client
+}
+
+func (m *Maintainer) deriveRegistryCandidate(ctx context.Context, target research.ReleaseAssetTarget, refresh bool) (RegistryCandidate, []RegistryRequiredInput, error) {
+	client := m.onboardingClient(refresh)
 	resolved, err := client.ResolveReleaseAsset(ctx, target)
 	if err != nil {
 		return RegistryCandidate{}, nil, err
@@ -464,13 +472,26 @@ func (m *Maintainer) deriveRegistryCandidate(ctx context.Context, target researc
 	} else {
 		required = append(required, RegistryRequiredInput{Field: "executable", Reason: "ambiguous_executables"})
 	}
+	required = selectRegistryIcon(ctx, client, &candidate, required)
+	if len(candidate.Nested) != 0 {
+		required = append(required, RegistryRequiredInput{Field: "nested-archive", Reason: "nested_archive_requires_review"})
+	}
+	for _, blocker := range inspection.Blockers {
+		if blocker == "UNSUPPORTED_ARTIFACT" || blocker == "UNSUPPORTED_ARCH" {
+			required = append(required, RegistryRequiredInput{Field: "artifact", Reason: strings.ToLower(blocker)})
+		}
+	}
+	return candidate, uniqueRequired(required), nil
+}
+
+func selectRegistryIcon(ctx context.Context, client *research.Client, candidate *RegistryCandidate, required []RegistryRequiredInput) []RegistryRequiredInput {
 	if len(candidate.Icons) == 1 {
 		candidate.Icon = candidate.Icons[0]
 	} else if len(candidate.Icons) > 1 {
 		required = append(required, RegistryRequiredInput{Field: "icon", Reason: "ambiguous_icons"})
 	}
 	if candidate.Icon == "" && len(candidate.Icons) == 0 {
-		if files, iconErr := client.DiscoverRepositoryIconCandidates(ctx, string(target.Repository), release.Tag); iconErr == nil {
+		if files, iconErr := client.DiscoverRepositoryIconCandidates(ctx, candidate.Repository, candidate.Release); iconErr == nil {
 			type iconCandidate struct {
 				file  research.RepositoryFile
 				size  int
@@ -517,25 +538,27 @@ func (m *Maintainer) deriveRegistryCandidate(ctx context.Context, target researc
 			}
 		}
 	}
-	if len(candidate.Nested) != 0 {
-		required = append(required, RegistryRequiredInput{Field: "nested-archive", Reason: "nested_archive_requires_review"})
-	}
-	for _, blocker := range inspection.Blockers {
-		if blocker == "UNSUPPORTED_ARTIFACT" || blocker == "UNSUPPORTED_ARCH" {
-			required = append(required, RegistryRequiredInput{Field: "artifact", Reason: strings.ToLower(blocker)})
-		}
-	}
-	return candidate, uniqueRequired(required), nil
+	return required
 }
 
 func repositoryIconPathScore(file research.RepositoryFile) int {
-	score := fallbackTreeScore(file.Path)
 	if file.IconReference != "" {
 		// Desktop metadata is direct upstream evidence. Keep it in a separate
 		// tier so a conventional filename cannot narrowly outrank it.
 		return 1000
 	}
-	return score
+	// Some projects ship a family of application icons as resources/<name>_<size>.png.
+	// Require the repository name so unrelated game textures cannot win by size.
+	if strings.EqualFold(path.Base(path.Dir(file.Path)), "resources") {
+		name := strings.ToLower(path.Base(string(file.Repository)))
+		base := strings.ToLower(path.Base(file.Path))
+		for _, size := range []int{512, 256, 128} {
+			if base == fmt.Sprintf("%s_%d.png", name, size) {
+				return 400 + iconDimensionScore(size)
+			}
+		}
+	}
+	return fallbackTreeScore(file.Path)
 }
 
 func inspectManifest(path, display string) RegistryManifestInspection {
