@@ -10,7 +10,6 @@ import (
 	"github.com/drobilica/tarlink/internal/install"
 	"github.com/drobilica/tarlink/internal/integration"
 	"github.com/drobilica/tarlink/internal/manifest"
-	"github.com/drobilica/tarlink/internal/registry"
 	"github.com/drobilica/tarlink/internal/state"
 )
 
@@ -26,7 +25,7 @@ func (core *Core) resolveInstallBatch(ctx context.Context, ids []string) ([]*man
 	result := make([]BatchTarget, 0, len(ids))
 	items := make([]*manifest.Manifest, 0, len(ids))
 	seen := map[string]bool{}
-	var catalog *registry.Catalog
+	selectors := make([]Selector, 0, len(ids))
 	for _, value := range ids {
 		selector, err := ParseSelector(value)
 		if err != nil {
@@ -39,11 +38,15 @@ func (core *Core) resolveInstallBatch(ctx context.Context, ids []string) ([]*man
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
-		if catalog == nil {
-			catalog, err = core.catalog(ctx, nil)
-			if err != nil {
-				return nil, nil, err
-			}
+		selectors = append(selectors, selector)
+	}
+	catalog, err := core.catalog(ctx, nil, selectors...)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, selector := range selectors {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
 		}
 		_, item, _, err := core.resolveFromCatalog(selector, catalog)
 		if err != nil {
