@@ -291,6 +291,6 @@ matches still require review. Inspection checks the selected bytes.
 
 Run `tarlink registry update --apply --registry . --dry-run --json` to review
 `results[].health` and `summary.health`. Values are `ok`, `unchecked`,
-`disabled`, `blocked` (HTTP 451), `review` (asset or icon decision) and
+`disabled`, `blocked` (HTTP 451), `review` (asset, nested archive or icon decision) and
 `failed`. A release scan does not probe every pinned URL. Keep reports for
 comparison across runs. Failed updates still return a nonzero exit status.

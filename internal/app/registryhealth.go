@@ -13,7 +13,7 @@ func upstreamHealth(r RegistryApplyResult) string {
 		return "unchecked"
 	case "error":
 		switch r.Reason {
-		case "ambiguous_platform_asset", "missing_platform_asset", "desktop_icon_changed":
+		case "ambiguous_platform_asset", "missing_platform_asset", "desktop_icon_changed", "nested_archive":
 			return "review"
 		case "upstream_http_error":
 			if r.HTTPStatus == 451 {

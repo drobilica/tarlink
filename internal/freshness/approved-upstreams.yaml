@@ -270,7 +270,7 @@
 - app: qualetize-gui
   repository: ulalume/qualetize_gui
 - app: quiver-launcher
-  repository: tgeorgiadis/quiver-launcher
+  repository: QuiverLauncher/quiver-launcher
 - app: r2modman
   repository: ebkr/r2modmanPlus
   asset-platforms:

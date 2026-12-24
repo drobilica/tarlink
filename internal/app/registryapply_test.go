@@ -575,7 +575,7 @@ func TestUpstreamHealth(t *testing.T) {
 		code   int
 		want   string
 	}{
-		{"upstream_http_error", 451, "blocked"}, {"upstream_http_error", 403, "failed"}, {"missing_platform_asset", 0, "review"}, {"ambiguous_platform_asset", 0, "review"}, {"desktop_icon_changed", 0, "review"}, {"apply_failed", 0, "failed"}, {"artifact_download_failed", 0, "failed"},
+		{"upstream_http_error", 451, "blocked"}, {"upstream_http_error", 403, "failed"}, {"missing_platform_asset", 0, "review"}, {"ambiguous_platform_asset", 0, "review"}, {"desktop_icon_changed", 0, "review"}, {"nested_archive", 0, "review"}, {"apply_failed", 0, "failed"}, {"artifact_download_failed", 0, "failed"},
 	} {
 		if got := upstreamHealth(RegistryApplyResult{Status: "error", Reason: tc.reason, HTTPStatus: tc.code}); got != tc.want {
 			t.Error(tc, got)
