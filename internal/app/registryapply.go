@@ -339,7 +339,7 @@ func prepareRegistryUpdate(ctx context.Context, client *research.Client, reposit
 			return nil, nil, fmt.Errorf("%s: current release unavailable", channel)
 		}
 		if source.NestedArchive != nil {
-			return nil, nil, errors.New("nested archives require manual review")
+			return nil, nil, &freshness.Issue{Reason: "nested_archive", Detail: "nested archives require manual review"}
 		}
 		addition := source
 		addition.Version = version
